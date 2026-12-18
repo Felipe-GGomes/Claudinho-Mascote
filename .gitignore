@@ -10,3 +10,4 @@ python.txt
 sons/
 *.hk
 __pycache__/
+.git-commit-msg.txt

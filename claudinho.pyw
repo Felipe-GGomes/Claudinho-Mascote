@@ -23,7 +23,7 @@ import time
 import re
 import tkinter as tk
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import socketserver
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 ARQ = os.path.join(DIR, 'eventos.jsonl')
@@ -237,27 +237,45 @@ def traduzir(h):
     return out
 
 
-class Receptor(BaseHTTPRequestHandler):
-    """Recebe o POST de cada hook, responde vazio na hora e enfileira para a janela."""
+class Receptor(socketserver.BaseRequestHandler):
+    """Recebe o POST de cada hook, responde vazio na hora e enfileira para a janela. É um
+    receptor mínimo em vez do http.server, que sozinho pesa uns 7 MB de memória."""
 
-    def do_POST(self):
-        n = int(self.headers.get('Content-Length') or 0)
-        corpo = self.rfile.read(n) if n else b''
-        self.send_response(200)
-        self.send_header('Content-Length', '0')
-        self.end_headers()
+    def handle(self):
+        sock = self.request
+        sock.settimeout(5)
         try:
-            CHEGADAS.put(json.loads(corpo.decode('utf-8')))
-        except (ValueError, UnicodeDecodeError):
+            cab = b''
+            while b'\r\n\r\n' not in cab and len(cab) < 65536:
+                p = sock.recv(4096)
+                if not p:
+                    return
+                cab += p
+            topo, _, corpo = cab.partition(b'\r\n\r\n')
+            n = 0
+            for ln in topo.split(b'\r\n')[1:]:
+                k, _, v = ln.partition(b':')
+                if k.strip().lower() == b'content-length':
+                    n = min(int(v.strip() or 0), 4 << 20)
+            while len(corpo) < n:
+                p = sock.recv(65536)
+                if not p:
+                    break
+                corpo += p
+            sock.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+            CHEGADAS.put(json.loads(corpo[:n].decode('utf-8')))
+        except (OSError, ValueError):
             pass
 
-    def log_message(self, *args):
-        pass
+
+class Servidor(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = sys.platform != 'win32'
 
 
 def ouvir():
     try:
-        srv = ThreadingHTTPServer(('127.0.0.1', PORTA_HTTP), Receptor)
+        srv = Servidor(('127.0.0.1', PORTA_HTTP), Receptor)
     except OSError:
         return False
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -460,7 +478,8 @@ class Consumo:
 
     def __init__(self):
         self.arquivos = {}  # caminho -> (posição lida, pedaço de linha que sobrou)
-        self.vistos = set()  # a mesma resposta aparece repetida no log
+        self.vistos = {}  # arquivo -> hashes das respostas já contadas (a mesma resposta se repete no log)
+        self.arq_atual = ''
         self.dias = {}  # 'AAAA-MM-DD' -> [tokens, respostas, {modelo: respostas}]
         self.trava = threading.Lock()
         self.achou = False
@@ -471,40 +490,53 @@ class Consumo:
             try:
                 pastas = pastas_projetos()
                 self.achou = bool(pastas)
+                # só importa o mês atual e os últimos 7 dias: log parado há mais que isso nem é aberto
+                corte = time.time() - 40 * 86400
                 for pasta in pastas:
                     for raiz, _, nomes in os.walk(pasta):
                         for n in nomes:
                             if n.endswith('.jsonl'):
-                                self.ler(os.path.join(raiz, n))
+                                self.ler(os.path.join(raiz, n), corte)
             except Exception:
                 pass
-            time.sleep(5)
+            time.sleep(8)
 
-    def ler(self, arq):
+    def ler(self, arq, corte=0):
         try:
-            tam = os.path.getsize(arq)
+            st = os.stat(arq)
         except OSError:
             return
+        tam = st.st_size
         pos, resto = self.arquivos.get(arq, (0, b''))
+        if st.st_mtime < corte and pos == 0:
+            return  # antigo e nunca lido: fora da conta
+        if st.st_mtime < time.time() - 86400:
+            self.vistos.pop(arq, None)  # parado há um dia: não precisa mais lembrar das respostas dele
         if tam < pos:
             pos, resto = 0, b''
         if tam == pos:
             return
+        self.arq_atual = arq
         try:
             with open(arq, 'rb') as f:
                 f.seek(pos)
-                bloco = f.read(tam - pos)
+                while pos < tam:  # em pedaços de 1 MB: nunca carrega o arquivo inteiro na memória
+                    bloco = f.read(min(1 << 20, tam - pos))
+                    if not bloco:
+                        break
+                    pos += len(bloco)
+                    linhas = (resto + bloco).split(b'\n')
+                    resto = linhas.pop()
+                    for ln in linhas:
+                        if b'"usage"' not in ln:
+                            continue
+                        try:
+                            self.contar(json.loads(ln.decode('utf-8')))
+                        except (ValueError, UnicodeDecodeError):
+                            continue
         except OSError:
-            return
-        linhas = (resto + bloco).split(b'\n')
-        self.arquivos[arq] = (tam, linhas.pop())
-        for ln in linhas:
-            if b'"usage"' not in ln:
-                continue
-            try:
-                self.contar(json.loads(ln.decode('utf-8')))
-            except (ValueError, UnicodeDecodeError):
-                continue
+            pass
+        self.arquivos[arq] = (pos, resto if len(resto) < (4 << 20) else b'')
 
     def contar(self, o):
         if o.get('type') != 'assistant':
@@ -515,9 +547,11 @@ class Consumo:
             return
         chave = f"{msg.get('id', '')}:{o.get('requestId', '')}"
         if chave != ':':
-            if chave in self.vistos:
+            h = hash(chave)
+            vistos = self.vistos.setdefault(self.arq_atual, set())
+            if h in vistos:
                 return
-            self.vistos.add(chave)
+            vistos.add(h)
         tokens = sum(int(uso.get(k) or 0) for k in self.CAMPOS)
         with self.trava:
             d = self.dias.setdefault(dia_local(o.get('timestamp') or ''), [0, 0, {}])
@@ -2175,6 +2209,17 @@ class Claudinho:
         except Exception:
             pass
 
+    def enxugar_memoria(self, agora):
+        """Windows: de minuto em minuto devolve ao sistema as páginas de memória que ele não está
+        usando (o que o Gerenciador de Tarefas mostra cai bastante; o que ele precisar volta sozinho)."""
+        if sys.platform != 'win32' or agora - getattr(self, '_enxugou', 0) < 60:
+            return
+        self._enxugou = agora
+        try:
+            ctypes.windll.kernel32.SetProcessWorkingSetSize(ctypes.c_void_p(-1), ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+        except Exception:
+            pass
+
     def checar_visibilidade(self):
         """Some quando há um app em tela cheia ou apresentação (o próprio Windows diz, o mesmo
         sinal que ele usa para segurar as notificações) ou quando você pediu para esconder."""
@@ -2182,6 +2227,7 @@ class Claudinho:
         if agora - self.ultima_checagem < 1:
             return
         self.ultima_checagem = agora
+        self.enxugar_memoria(agora)
         self.manter_na_tela()
         if not self.escondido:
             self.manter_por_cima()
