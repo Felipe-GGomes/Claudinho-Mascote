@@ -1,0 +1,12 @@
+claudinho.cfg.json
+claudinho.pos.json
+claudinho.senhas.json
+claudinho.ps.json
+claudinho.sql.json
+claudinho.desktop.json
+claudinho.historico.json
+eventos.jsonl
+python.txt
+sons/
+*.hk
+__pycache__/
