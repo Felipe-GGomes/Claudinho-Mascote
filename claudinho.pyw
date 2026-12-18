@@ -40,8 +40,50 @@ CHAVE = '#010203'  # cor que vira transparente (Windows)
 MAC = sys.platform == 'darwin'
 FONTE = 'Segoe UI' if sys.platform == 'win32' else 'Helvetica Neue' if MAC else 'DejaVu Sans'
 FUNDO_BALAO = '#1F1F1F'
-TEXTO = '#F2F2F2'
-APAGADO = '#A8A8A8'
+VERSAO = '1.8'
+# visual das janelas de ferramenta e dos balões: dois temas cada, trocáveis no menu (Aparência > Tema)
+PALETA_J = {
+    'claro': dict(fundo='#FAF6F2', campo='#FFFFFF', texto='#2B2623', apagado='#8A7F76', borda='#E3D8CF', botao='#EDE5DD',
+                  sobre='#E2D6CB', sel='#F8DCCD', hover='#C4623F', zebra='#FBF8F5', destaque='#B4532F'),
+    'escuro': dict(fundo='#1E1B19', campo='#2A2623', texto='#F0E9E2', apagado='#A0948A', borda='#3D3733', botao='#37312D',
+                   sobre='#463E39', sel='#5A3A2D', hover='#E58A6A', zebra='#24201E', destaque='#F0A583'),
+}
+PALETA_B = {
+    'escuro': dict(fundo='#1F1F1F', texto='#F2F2F2', apagado='#A8A8A8', borda='#3A3A3A', campo='#2C2C2C', sobre='#3A3A3A'),
+    'claro': dict(fundo='#FFFDFB', texto='#2B2623', apagado='#7A7068', borda='#DDD1C7', campo='#F1EAE3', sobre='#E5DCD3'),
+}
+J_FONTE = ('Segoe UI', 10) if sys.platform == 'win32' else None
+TEMA_J = 'claro'
+FUNDO_BALAO, TEXTO, APAGADO, B_BORDA, B_CAMPO, B_SOBRE = '#1F1F1F', '#F2F2F2', '#A8A8A8', '#3A3A3A', '#2C2C2C', '#3A3A3A'
+J_FUNDO = J_CAMPO = J_TEXTO = J_APAGADO = J_BORDA = J_BOTAO = J_BOTAO_SOBRE = J_SEL = J_HOVER = J_ZEBRA = J_DESTAQUE = ''
+
+
+def estilo_menu(m):
+    """Pinta um menu (e os submenus) com o tema das janelas."""
+    try:
+        m.config(bg=J_CAMPO, fg=J_TEXTO, activebackground=LARANJA, activeforeground='white',
+                 disabledforeground=J_APAGADO, selectcolor=J_TEXTO, bd=1, relief='flat')
+        for f in m.winfo_children():
+            if f.winfo_class() == 'Menu':
+                estilo_menu(f)
+    except tk.TclError:
+        pass
+
+
+def aplicar_tema(janelas='claro', baloes='escuro'):
+    """Troca as cores globais. Tudo o que for desenhado depois já usa o tema novo."""
+    global TEMA_J, FUNDO_BALAO, TEXTO, APAGADO, B_BORDA, B_CAMPO, B_SOBRE
+    global J_FUNDO, J_CAMPO, J_TEXTO, J_APAGADO, J_BORDA, J_BOTAO, J_BOTAO_SOBRE, J_SEL, J_HOVER, J_ZEBRA, J_DESTAQUE
+    j = PALETA_J.get(janelas) or PALETA_J['claro']
+    b = PALETA_B.get(baloes) or PALETA_B['escuro']
+    TEMA_J = janelas if janelas in PALETA_J else 'claro'
+    J_FUNDO, J_CAMPO, J_TEXTO, J_APAGADO, J_BORDA = j['fundo'], j['campo'], j['texto'], j['apagado'], j['borda']
+    J_BOTAO, J_BOTAO_SOBRE, J_SEL, J_HOVER, J_ZEBRA, J_DESTAQUE = j['botao'], j['sobre'], j['sel'], j['hover'], j['zebra'], j['destaque']
+    FUNDO_BALAO, TEXTO, APAGADO = b['fundo'], b['texto'], b['apagado']
+    B_BORDA, B_CAMPO, B_SOBRE = b['borda'], b['campo'], b['sobre']
+
+
+aplicar_tema()
 
 LARG, ALT = 440, 460
 TROCA_MONITOR = 'alternar'  # barras em alturas diferentes: 'pulo', 'portal' ou 'alternar' (um de cada vez)
@@ -86,6 +128,66 @@ def _clawd():
 
 CORPO, BRACOS, PERNAS = _clawd()
 OLHOS = [(4, 1), (11, 1)]
+
+
+def _galinha():
+    """A galinha: mesma grade 16x5 do Clawd, de frente. Cabeça menor, corpo de pera (mais largo embaixo),
+    crista descendo pela testa, bico de duas cores e asinhas coladas nas laterais."""
+    corpo, cores = [], {}
+    for x in range(6, 10):
+        corpo.append((x, 0))
+        cores[(x, 0)] = '#E5534B'  # crista
+    for x in range(3, 13):
+        corpo.append((x, 1))
+    for x in (3, 12):
+        cores[(x, 1)] = '#EFE7DA'
+    for x in (7, 8):
+        cores[(x, 1)] = '#E5534B'  # a crista desce até a testa
+        cores[(x, 2)] = '#F2A93B'  # bico
+    for x in range(2, 14):
+        corpo.append((x, 2))
+        corpo.append((x, 3))
+        cores[(x, 3)] = '#EFE7DA' if x in (2, 3, 12, 13) else '#EAE1D2'  # sombra da barriga
+    for x in (2, 13):
+        cores[(x, 2)] = '#EFE7DA'
+    bracos = [(1, 2), (1, 3), (14, 2), (14, 3)]  # asinhas pendentes nas laterais
+    pernas = [(5, 4), (10, 4), (6, 4), (9, 4)]
+    return dict(corpo=corpo, bracos=bracos, pernas=pernas, olhos=OLHOS, cor='#FBF7EF', cores=cores,
+                cor_bracos='#E6D9C6', cor_pernas='#F2A93B', nome='Galinha', olho_alto=0.55)
+
+
+def _gato():
+    """O gatinho: gato laranja de listras, orelhas pontudas, focinho claro, e um rabo grosso que balança."""
+    corpo, cores = [(3, 0), (12, 0)], {}  # orelhas: duas pontas finas (o pixel é alto e estreito)
+    for x in range(3, 13):
+        corpo.append((x, 1))
+    for x in range(2, 14):
+        corpo.append((x, 2))
+    for x in range(3, 13):
+        corpo.append((x, 3))
+    for x in (6, 9):
+        cores[(x, 1)] = '#B8662A'  # listras da testa
+    for x in (2, 13):
+        cores[(x, 2)] = '#B8662A'  # listras das bochechas
+    for x in (6, 9):
+        cores[(x, 2)] = '#F6E3C8'  # focinho claro
+    for x in (7, 8):
+        cores[(x, 2)] = '#F28FA8'  # nariz
+    for x in range(5, 11):
+        cores[(x, 3)] = '#F6E3C8'  # barriguinha
+    bracos = [(0, 2), (1, 2), (14, 2)]
+    pernas = [(5, 4), (10, 4), (6, 4), (9, 4)]
+    cr, es = '#D98A45', '#B8662A'
+    rabo = [(14, 3, cr, False), (15, 3, es, False), (14, 4, cr, False), (15, 4, cr, False), (15, 2, es, True)]
+    return dict(corpo=corpo, bracos=bracos, pernas=pernas, olhos=OLHOS, cor='#E9A15B', cores=cores,
+                cor_bracos='#E9A15B', cor_pernas=cr, nome='Gato', extras=rabo, olho_alto=0.7)
+
+
+MASCOTES = {'claudinho': dict(corpo=CORPO, bracos=BRACOS, pernas=PERNAS, olhos=OLHOS, cor=LARANJA, cores={},
+                              cor_bracos=LARANJA, cor_pernas=LARANJA, nome='Claudinho'),
+            'galinha': _galinha(), 'gato': _gato()}
+FRASES_GALINHA = ['có có có!', 'cocoricó!', 'tô ciscando aqui', 'bica bica bica', 'sem ovo hoje, só código', 'có? ah, é commit']
+FRASES_GATO = ['miau', 'prrrr…', 'derrubei um copo, foi sem querer', 'tô no teclado, não ligue', 'quero colo… ou ração', 'sentei no seu commit']
 CW, CH = 16, 5  # o Clawd em pixels (largura, altura)
 PW, PH = 5, 10  # tamanho de cada pixel na tela
 OLHO = '#1A1A1A'
@@ -974,6 +1076,32 @@ HK_EXEMPLO = """# Atalhos do Claudinho (.hk). Uma linha por atalho:   atalho = a
 """
 
 
+# funcionalidades que podem ganhar um atalho global: (id, nome no menu, método, atalho de fábrica)
+ACOES_FIXAS = [
+    ('jira', 'Jira: abrir a lista dos meus DEC', 'abrir_jira', 'ctrl+alt+j'),
+    ('claude', 'Abrir o Claude', 'abrir_app', ''),
+    ('conversar', 'Conversar com o Claudinho', 'abrir_conversa', ''),
+    ('lista', 'Abrir / fechar a lista de informações', 'alternar', ''),
+    ('sql', 'Guardador de SQL', 'abrir_sql', ''),
+    ('ps', 'Comandos PowerShell', 'abrir_ps', ''),
+    ('senhas', 'Senhas', 'abrir_senhas', ''),
+    ('som', 'Silenciar / ligar os sons', 'alternar_som', ''),
+    ('esconder', 'Esconder por 1 hora', 'esconder_1h', ''),
+    ('dormir', 'Dormir agora', 'ir_dormir', ''),
+    ('tela_toda', 'Andar pela tela toda (liga / desliga)', 'atalho_tela_toda', ''),
+    ('fixar', 'Fixar aqui (liga / desliga)', 'atalho_fixar', ''),
+    ('cesta', 'Cesta de basquete (liga / desliga)', 'atalho_cesta', ''),
+    ('pomodoro', 'Começar um pomodoro de 25 min', 'atalho_pomodoro', ''),
+    ('biscoito', 'Dar um biscoito', 'dar_biscoito', ''),
+    ('visual', 'Sortear um visual', 'sortear_visual', ''),
+    ('mascote', 'Trocar de mascote (Claudinho, Galinha, Gatinho)', 'trocar_mascote', ''),
+    ('tema', 'Alternar tema claro / escuro (tudo)', 'atalho_tema', ''),
+]
+TECLAS_TK = {'return': 'enter', 'escape': 'esc', 'prior': 'pgup', 'next': 'pgdn', 'backspace': 'backspace',
+             'delete': 'delete', 'insert': 'insert', 'home': 'home', 'end': 'end', 'left': 'left', 'right': 'right',
+             'up': 'up', 'down': 'down', 'tab': 'tab', 'space': 'space'}
+
+
 def parse_atalho(txt):
     """'ctrl+alt+1' -> (mods, vk) ou None se não entender."""
     mods, vk = 0, None
@@ -990,7 +1118,7 @@ def parse_atalho(txt):
             vk = 0x70 + int(p[1:]) - 1
         else:
             return None
-    if vk is None or not mods:
+    if vk is None or not mods & 0b1011:  # precisa de Ctrl, Alt ou Win (só Shift atrapalharia a digitação)
         return None
     return mods, vk
 
@@ -1040,13 +1168,25 @@ def jira_buscar(j):
     site = j.get('site', '').strip().replace('https://', '').replace('http://', '').strip('/')
     if not (site and j.get('email', '').strip() and token):
         return [], 'falta configurar o Jira'
-    proj = re.sub(r'[^A-Za-z0-9_]', '', j.get('projeto') or 'DEC') or 'DEC'
+    proj = (j.get('projeto') or 'DEC').strip()
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{1,9}', proj):
+        return [], 'o projeto é a sigla (chave), tipo DEC, e não o nome do espaço'
     jql = j.get('jql') or JIRA_JQL.format(proj=proj)
+    campo = j.get('campo_sprint') or 'customfield_10020'  # o campo Sprint muda de site para site
+    if not re.fullmatch(r'customfield_\d+', campo):
+        campo = 'customfield_10020'
     url = f'{JIRA_ESQUEMA}://{site}/rest/api/3/search/jql?' + urllib.parse.urlencode(
-        {'jql': jql, 'fields': 'summary,status,priority', 'maxResults': 30})
+        {'jql': jql, 'fields': f'summary,status,priority,{campo}', 'maxResults': 50})
     cred = base64.b64encode(f"{j['email'].strip()}:{token}".encode('utf-8')).decode()
     req = urllib.request.Request(url, headers={'Authorization': 'Basic ' + cred, 'Accept': 'application/json'})
     try:
+        # confere quem está logado: com e-mail ou token errado o Jira às vezes trata como visitante e
+        # devolve "0 chamados" em vez de erro
+        quem = urllib.request.Request(f'{JIRA_ESQUEMA}://{site}/rest/api/3/myself',
+                                      headers={'Authorization': 'Basic ' + cred, 'Accept': 'application/json'})
+        with urllib.request.urlopen(quem, timeout=15) as r:
+            if not json.load(r).get('accountId'):
+                return [], 'e-mail ou token não bateu'
         with urllib.request.urlopen(req, timeout=15) as r:
             dados = json.load(r)
     except urllib.error.HTTPError as e:
@@ -1054,11 +1194,16 @@ def jira_buscar(j):
                     400: 'a busca (JQL) deu erro'}.get(e.code, f'o Jira respondeu {e.code}')
     except (urllib.error.URLError, OSError, ValueError):
         return [], 'sem conexão com o Jira'
+    if dados.get('errorMessages'):
+        return [], str(dados['errorMessages'][0])[:120]
     itens = []
     for i in dados.get('issues', []):
         f = i.get('fields', {})
+        sps = [x for x in (f.get(campo) or []) if isinstance(x, dict)] if isinstance(f.get(campo), list) else []
+        sp = ([x for x in sps if x.get('state') == 'active'] or sps or [{}])[-1]  # a sprint ativa, senão a última
         itens.append({'chave': i.get('key', '?'), 'resumo': f.get('summary', ''),
-                      'status': (f.get('status') or {}).get('name', ''), 'prioridade': (f.get('priority') or {}).get('name', '')})
+                      'status': (f.get('status') or {}).get('name', ''), 'prioridade': (f.get('priority') or {}).get('name', ''),
+                      'sprint': sp.get('name', ''), 'sprint_estado': sp.get('state', ''), 'quadro': sp.get('boardId')})
     return itens, ''
 
 
@@ -1089,7 +1234,7 @@ class Guardador:
     MSG = 'SQL copiado!'
     DICA = 'duplo clique na lista copia'
     ALTURA = 14
-    GEO = '760x500'
+    GEO = '800x520'
 
     def __init__(self, dono):
         self.dono = dono
@@ -1126,8 +1271,8 @@ class Guardador:
                             ('Apagar', self.apagar)):
             tk.Button(botoes, text=rotulo, command=cmd, width=9).pack(side='left', padx=(0, 6))
         self.botoes_extras(botoes)
-        self.aviso = tk.Label(botoes, text=self.DICA, fg='#777777')
-        self.aviso.pack(side='right')
+        self.aviso = tk.Label(dir_, text=self.DICA, fg='#777777', anchor='w')
+        self.aviso.pack(fill='x')
         j.bind('<Control-s>', lambda e: self.salvar())
         self.listar()
 
@@ -1285,7 +1430,7 @@ class GuardadorPS(Guardador):
     MSG = 'comando copiado!'
     DICA = 'duplo clique copia o comando · Rodar executa'
     ALTURA = 7
-    GEO = '800x580'
+    GEO = '860x600'
 
     def extras(self, pai):
         self.var_conf = tk.BooleanVar(value=True)
@@ -1408,6 +1553,8 @@ class Claudinho:
         self.consumo = Consumo()
         self.desktop = MonitorDesktop()
         cfg = self.cfg = ler_cfg()
+        aplicar_tema(cfg.get('tema_janelas', 'claro'), cfg.get('tema_baloes', 'escuro'))
+        self.sprite = MASCOTES.get(cfg.get('mascote'), MASCOTES['claudinho'])
         self.cabeca, self.rosto = cfg.get('cabeca', 'nenhum'), cfg.get('rosto', 'nenhum')
         self.pescoco = cfg.get('pescoco', 'nenhum')
         self.escala = min(1.6, max(0.5, float(cfg.get('tamanho', 1.0))))
@@ -1417,6 +1564,7 @@ class Claudinho:
         self._dormiu_na_cama = False
         self.janela_cama = None
         self.janela_sql = self.janela_ps = self.janela_senhas = self.janela_jira = self.janela_cesta = None
+        self.janela_lista_jira = self.janela_atalhos = None
         self.menu_aberto = False
         self.sem_balao_ate = 0.0
         self.fila_main, self.fila_hk = queue.Queue(), queue.Queue()
@@ -1527,6 +1675,24 @@ class Claudinho:
         self.var_sazonal = tk.BooleanVar(value=self.cfg.get('sazonal', True))
         self.var_pijama = tk.BooleanVar(value=self.cfg.get('pijama', True))
         apar = novo_menu(c0)
+        self.var_mascote = tk.StringVar(value=self.cfg.get('mascote', 'claudinho'))
+        masc = novo_menu(apar)
+        for chave, nome in (('claudinho', 'Claudinho (o Clawd laranja)'), ('galinha', 'Galinha'), ('gato', 'Gatinho')):
+            masc.add_radiobutton(label=nome, value=chave, variable=self.var_mascote,
+                                 command=lambda: self.trocar_mascote(self.var_mascote.get()))
+        apar.add_cascade(label='Mascote', menu=masc)
+        self.var_tema_j = tk.StringVar(value=self.cfg.get('tema_janelas', 'claro'))
+        self.var_tema_b = tk.StringVar(value=self.cfg.get('tema_baloes', 'escuro'))
+        tema = novo_menu(apar)
+        for titulo, var, chave in (('Janelas (SQL, senhas, Jira…)', self.var_tema_j, 'janelas'),
+                                   ('Balões e caixa de conversa', self.var_tema_b, 'baloes')):
+            sub_t = novo_menu(tema)
+            for valor, nome in (('claro', 'Claro'), ('escuro', 'Escuro')):
+                sub_t.add_radiobutton(label=nome, value=valor, variable=var,
+                                      command=lambda c=chave, v=var: self.mudar_tema(**{c: v.get()}))
+            tema.add_cascade(label=titulo, menu=sub_t)
+        apar.add_cascade(label='Tema', menu=tema)
+        apar.add_separator()
         for titulo, itens, var in (('Cabeça', CABECAS, self.var_cabeca), ('Rosto', ROSTOS, self.var_rosto),
                                    ('Pescoço', PESCOCOS, self.var_pescoco)):
             sub = novo_menu(apar)
@@ -1578,10 +1744,12 @@ class Claudinho:
         ferr.add_cascade(label='Senhas', menu=self.sub_senhas)
         ferr.add_command(label='Guardador de SQL…', command=self.abrir_sql)
         hk = novo_menu(ferr)
-        hk.add_command(label='Editar atalhos (.hk)…', command=self.editar_atalhos)
+        hk.add_command(label='Editar atalhos extras (.hk)…', command=self.editar_atalhos)
         hk.add_command(label='Recarregar agora', command=lambda: self.carregar_atalhos(avisar=True))
         hk.add_command(label='Ver atalhos ligados', command=self.ver_atalhos)
-        ferr.add_cascade(label='Atalhos de teclado (.hk)', menu=hk)
+        hk.add_separator()
+        hk.add_command(label='Atalhos das funcionalidades…', command=self.configurar_atalhos)
+        ferr.add_cascade(label='Atalhos de teclado', menu=hk)
         ferr.add_cascade(label='Jira (meus DEC)', menu=self.sub_jira)
         lemb = novo_menu(ferr)
         for n in (5, 15, 25, 50):
@@ -1606,6 +1774,7 @@ class Claudinho:
             self.var_inicio = tk.BooleanVar(value=inicia_com_windows())
             c0.add_checkbutton(label='Iniciar com o Windows', variable=self.var_inicio,
                                command=lambda: definir_inicio(self.var_inicio.get()))
+        c0.add_command(label=f'Claudinho {VERSAO}', state='disabled')
         c0.add_command(label='Fechar o Claudinho', command=self.sair)
         if not (sys.platform == 'win32' or MAC):  # no Linux o menu não trava: avisa quando fechar
             c0.bind('<Unmap>', lambda e: self.menu_fechou())
@@ -2085,6 +2254,9 @@ class Claudinho:
             return 'hora do almoço, eu seguro as pontas'
         if m in sobre_agora and (m in ('atencao', 'erro') or random.random() < 0.5):
             return sobre_agora[m]
+        extra = {'Galinha': FRASES_GALINHA, 'Gato': FRASES_GATO}.get(self.sprite['nome'])
+        if extra and random.random() < 0.4:
+            return random.choice(extra)
         return random.choice(FRASES)
 
     def falar(self, texto, segundos):
@@ -2123,6 +2295,7 @@ class Claudinho:
         self.montar_submenus()
         self.menu_comp.entryconfigure(self.i_som, label='Ligar sons' if self.mudo else 'Silenciar sons')
         self.menu_comp.entryconfigure(self.i_coment, label='Parar de comentar' if self.comentarios else 'Voltar a comentar')
+        estilo_menu(self.cardapio)
         try:
             self.cardapio.tk_popup(ev.x_root, ev.y_root)
         finally:
@@ -2159,6 +2332,9 @@ class Claudinho:
         m = self.sub_jira
         m.delete(0, 'end')
         if self.jira_configurado():
+            tecla = self.atalhos_fixos().get('jira')
+            m.add_command(label='Abrir a lista dos DEC' + (f'   ({tecla})' if tecla else ''), command=self.abrir_jira)
+            m.add_separator()
             for it in (self.jira['itens'] or [])[:12]:
                 m.add_command(label=curto(f"{it['chave']} · {it['resumo']}", 50), command=lambda k=it['chave']: self.abrir_dec(k))
             if m.index('end') is not None:
@@ -2409,22 +2585,26 @@ class Claudinho:
         import math
         PH = alto
 
-        def p(px, py, dy=0, dx=0):
-            self.ret(x + px * PW + dx, y + py * PH + dy, PW, PH, LARANJA)
-        for px, py in CORPO:
-            p(px, py)
-        for px, py in BRACOS:
-            p(px, py - (braco[0] if px < 8 else braco[1]))
+        m = self.sprite
+
+        def p(px, py, dy=0, dx=0, cor=None):
+            self.ret(x + px * PW + dx, y + py * PH + dy, PW, PH, cor or m['cor'])
+        for px, py in m['corpo']:
+            p(px, py, cor=m['cores'].get((px, py)))
+        for px, py in m['bracos']:
+            p(px, py - (braco[0] if px < 8 else braco[1]), cor=m['cor_bracos'])
         if polegar:  # joinha: um pixel em pé em cima do braço direito erguido
-            p(15, 2 - braco[1] - 1)
-        for i, (px, py) in enumerate(PERNAS):
+            p(15, 2 - braco[1] - 1, cor=m['cor_bracos'])
+        for ex_, ey_, cor_, balanca in m.get('extras', ()):  # rabo
+            p(ex_, ey_, math.sin(time.time() * 3) * PH * 0.35 if balanca else 0, cor=cor_)
+        for i, (px, py) in enumerate(m['pernas']):
             if pendurado is None:
-                p(px, py, -(pernas[i] if i < len(pernas) else 0))
+                p(px, py, -(pernas[i] if i < len(pernas) else 0), cor=m['cor_pernas'])
             else:
                 # pernas compridas balançando, cada uma num ritmo (esperneando no ar)
                 ginga = math.sin(pendurado + i * 1.7) * 2
-                p(px, py, 0, ginga * 0.5)
-                p(px, py + 1, 0, ginga)
+                p(px, py, 0, ginga * 0.5, cor=m['cor_pernas'])
+                p(px, py + 1, 0, ginga, cor=m['cor_pernas'])
         for ex, ey in OLHOS:
             p(ex, ey)  # tapa o buraco do olho e corta de novo para onde ele olha
             ox, oy = ex + olhar[0], ey + olhar[1]
@@ -2438,7 +2618,8 @@ class Claudinho:
             elif fechado:
                 self.ret(x + ox * PW, y + oy * PH + PH * 0.42, PW, max(2, PH * 0.16), OLHO)
             else:
-                self.ret(x + ox * PW, y + oy * PH, PW, PH, OLHO)
+                fr = m.get('olho_alto', 1.0)  # olho menor nos bichinhos claros (o do Clawd é o pixel inteiro)
+                self.ret(x + ox * PW, y + oy * PH + PH * (1 - fr) / 2, PW, PH * fr, OLHO)
         self.acessorios(x, y, PH)
 
     def boneco(self, x0, y0, modo, agentes, n_atencao, sono_fundo=False, fogo=False):
@@ -2533,7 +2714,7 @@ class Claudinho:
                 bx0 = x0 if self.segurando else x0 + math.sin(t * 3) * 4
                 by0 = y0 - 6 if self.segurando else y0 + 2
                 for ex, ey in OLHOS:
-                    self.ret(bx0 + ex * PW - PW, by0 + ey * PH - PH * 0.2, PW * 3, PH * 1.4, LARANJA)
+                    self.ret(bx0 + ex * PW - PW, by0 + ey * PH - PH * 0.2, PW * 3, PH * 1.4, self.sprite['cor'])
                     self.ret(bx0 + (ex + rodar[0] * 0.4) * PW, by0 + (ey + rodar[1] * 0.3) * PH, PW, PH, OLHO)
                 for i in range(3):
                     a = t * 5 + i * 2 * math.pi / 3
@@ -2781,6 +2962,18 @@ class Claudinho:
                     for g in sorted(s.agentes.values(), key=lambda g: g['desde'])[:3]:
                         out.append((curto(f"      ↳ {g['tipo']} · {g['fala']}", 46) + f" · {tempo(agora - g['desde'])}", APAGADO, False))
         return out[:8]
+
+    def trocar_mascote(self, nome=None):
+        """Claudinho <-> Galinha. Sem argumento, alterna (é o que o atalho faz)."""
+        ordem = ['claudinho', 'galinha', 'gato']
+        if nome is None:
+            nome = ordem[(ordem.index(self.cfg.get('mascote', 'claudinho')) + 1) % len(ordem)]
+        self.cfg['mascote'] = nome
+        salvar_cfg(self.cfg)
+        self.sprite = MASCOTES[nome]
+        self.var_mascote.set(nome)
+        self.falar({'galinha': 'có có! agora sou galinha', 'gato': 'miau! agora sou gato'}.get(nome, 'voltei a ser o Claudinho!'), 2.5)
+        self.pulo = time.time()
 
     def trocar_acessorio(self):
         self.cabeca, self.rosto, self.pescoco = self.var_cabeca.get(), self.var_rosto.get(), self.var_pescoco.get()
@@ -3043,11 +3236,11 @@ class Claudinho:
         linha = tk.Frame(dentro, bg=FUNDO_BALAO)
         linha.pack(fill='x', pady=(6, 2))
         self.var_pergunta = tk.StringVar()
-        ent = tk.Entry(linha, textvariable=self.var_pergunta, width=34, font=(FONTE, 10), bg='#2C2C2C', fg=TEXTO,
+        ent = tk.Entry(linha, textvariable=self.var_pergunta, width=34, font=(FONTE, 10), bg=B_CAMPO, fg=TEXTO,
                        insertbackground=TEXTO, relief='flat')
         ent.pack(side='left', ipady=5, padx=(0, 6))
-        tk.Button(linha, text='🎤', command=self.ditado, bg='#2C2C2C', fg=TEXTO, bd=0, width=3,
-                  activebackground='#3A3A3A', cursor='hand2').pack(side='left', ipady=3, padx=(0, 4))
+        tk.Button(linha, text='🎤', command=self.ditado, bg=B_CAMPO, fg=TEXTO, bd=0, width=3,
+                  activebackground=B_SOBRE, cursor='hand2').pack(side='left', ipady=3, padx=(0, 4))
         tk.Button(linha, text='Enviar', command=self.enviar_pergunta, bg=LARANJA, fg='white', bd=0,
                   activebackground='#C4654A', activeforeground='white', cursor='hand2',
                   font=(FONTE, 9, 'bold')).pack(side='left', ipady=4, ipadx=6)
@@ -3285,6 +3478,7 @@ class Claudinho:
             if self.na_cama:  # mudou a cama de lugar com ele em cima: ele vai junto
                 self.ir_pra_cama(dormir=self._sono)
         menu = tk.Menu(j, tearoff=0)
+        estilo_menu(menu)
         menu.add_command(label='Dormir agora', command=self.ir_dormir)
         menu.add_command(label='Tirar a caminha', command=self.tirar_cama)
         cv.bind('<ButtonPress-1>', pega)
@@ -3297,21 +3491,168 @@ class Claudinho:
 
     # guardador de SQL -----------------------------------------------------------------
     # janelas, área de transferência e fila de trabalho ---------------------------------------
+    def estilizar(self, raiz_j):
+        """Dá o mesmo visual (do tema escolhido) a todos os widgets de uma janela de ferramenta.
+        Pode ser chamado de novo com a janela aberta: é assim que a troca claro/escuro vale na hora."""
+        from tkinter import ttk
+        est = ttk.Style()
+        if 'clam' in est.theme_names():
+            est.theme_use('clam')
+        est.configure('Treeview', background=J_CAMPO, fieldbackground=J_CAMPO, foreground=J_TEXTO, rowheight=26,
+                      borderwidth=0, **({'font': J_FONTE} if J_FONTE else {}))
+        est.configure('Treeview.Heading', background=J_BOTAO, foreground=J_TEXTO, relief='flat', padding=(6, 5),
+                      **({'font': (J_FONTE[0], 9, 'bold')} if J_FONTE else {}))
+        est.map('Treeview', background=[('selected', J_SEL)], foreground=[('selected', J_TEXTO)])
+        est.map('Treeview.Heading', background=[('active', J_BOTAO_SOBRE)])
+        est.configure('Vertical.TScrollbar', background=J_BOTAO, troughcolor=J_FUNDO, borderwidth=0, arrowsize=12)
+
+        def sobre(b, cor_normal, cor_sobre):
+            b.bind('<Enter>', lambda e: b.config(bg=cor_sobre))
+            b.bind('<Leave>', lambda e: b.config(bg=cor_normal))
+
+        def passar(w):
+            cls = w.winfo_class()
+            try:
+                if cls in ('Frame', 'Toplevel', 'Tk'):
+                    if w is not getattr(raiz_j, '_faixa', None):
+                        w.config(bg=J_FUNDO)
+                elif cls == 'Label':
+                    papel = getattr(w, '_papel', None)
+                    if papel is None:
+                        fg = str(w.cget('fg')).lower()
+                        papel = ('apagado' if fg in ('#777777', '#777') else 'texto' if fg in ('#000000', 'black') or not fg.startswith('#')
+                                 else 'cor')
+                        w._papel = papel
+                        w._cor = fg
+                    w.config(bg=J_FUNDO)
+                    if papel != 'cor':
+                        w.config(fg=J_APAGADO if papel == 'apagado' else J_TEXTO)
+                    if J_FONTE:
+                        w.config(font=J_FONTE)
+                elif cls == 'Button':
+                    forte = getattr(w, '_forte', None)
+                    if forte is None:
+                        forte = w._forte = str(w.cget('bg')).lower() == LARANJA.lower()
+                    base = LARANJA if forte else J_BOTAO
+                    w.config(bg=base, fg='white' if forte else J_TEXTO, activebackground=J_HOVER if forte else J_BOTAO_SOBRE,
+                             activeforeground='white' if forte else J_TEXTO, relief='flat', bd=0, padx=5, pady=5,
+                             cursor='hand2', highlightthickness=0)
+                    if J_FONTE:
+                        w.config(font=J_FONTE)
+                    sobre(w, base, J_HOVER if forte else J_BOTAO_SOBRE)
+                elif cls in ('Entry', 'Text', 'Listbox'):
+                    w.config(bg=J_CAMPO, fg=J_TEXTO, relief='flat', highlightthickness=1, highlightbackground=J_BORDA,
+                             highlightcolor=LARANJA, selectbackground=J_SEL, selectforeground=J_TEXTO)
+                    if cls == 'Entry':
+                        w.config(insertbackground=J_TEXTO)
+                        if J_FONTE:
+                            w.config(font=J_FONTE)
+                    elif cls == 'Text':
+                        w.config(insertbackground=J_TEXTO)
+                    elif cls == 'Listbox':
+                        w.config(activestyle='none', borderwidth=0)
+                        if J_FONTE:
+                            w.config(font=J_FONTE)
+                elif cls in ('Checkbutton', 'Radiobutton'):
+                    w.config(bg=J_FUNDO, activebackground=J_FUNDO, selectcolor=J_CAMPO, fg=J_TEXTO,
+                             activeforeground=J_TEXTO, highlightthickness=0)
+                    if J_FONTE:
+                        w.config(font=J_FONTE)
+            except tk.TclError:
+                pass
+            for f in w.winfo_children():
+                passar(f)
+        if not getattr(raiz_j, '_faixa', None):  # uma faixa laranja fina no topo, a "cara" do Claudinho
+            filhos = raiz_j.pack_slaves()
+            raiz_j._faixa = tk.Frame(raiz_j, bg=LARANJA, height=4)
+            raiz_j._faixa.pack(side='top', fill='x', **({'before': filhos[0]} if filhos else {}))
+        passar(raiz_j)
+        if self.janela_lista_jira is raiz_j:
+            self.arv_jira.tag_configure('zebra', background=J_ZEBRA)
+            self.arv_jira.tag_configure('teste', foreground=J_DESTAQUE)
+        if sys.platform == 'win32':  # barra de título escura junto com o tema escuro
+            try:
+                hwnd = ctypes.windll.user32.GetParent(raiz_j.winfo_id()) or raiz_j.winfo_id()
+                v = ctypes.c_int(1 if TEMA_J == 'escuro' else 0)
+                for attr in (20, 19):
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), 4)
+                ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37)  # só redesenha a moldura
+            except (OSError, AttributeError, tk.TclError):
+                pass
+
+    def mudar_tema(self, janelas=None, baloes=None):
+        if janelas:
+            self.cfg['tema_janelas'] = janelas
+        if baloes:
+            self.cfg['tema_baloes'] = baloes
+        salvar_cfg(self.cfg)
+        aplicar_tema(self.cfg.get('tema_janelas', 'claro'), self.cfg.get('tema_baloes', 'escuro'))
+        for a in ('janela_sql', 'janela_ps', 'janela_senhas', 'janela_jira', 'janela_lista_jira', 'janela_atalhos'):
+            w = getattr(self, a, None)
+            if w:
+                try:
+                    self.estilizar(w)
+                except tk.TclError:
+                    pass
+        if getattr(self, 'caixa', None):  # a caixa de conversa nasce de novo com as cores certas
+            self.fechar_conversa()
+
+    def atalho_tema(self):
+        """Atalho: alterna tudo (janelas e balões) entre claro e escuro."""
+        novo = 'escuro' if TEMA_J == 'claro' else 'claro'
+        self.var_tema_j.set(novo)
+        self.var_tema_b.set(novo)
+        self.mudar_tema(novo, novo)
+
+    def trazer_frente(self, j):
+        """Abre a janela por cima de tudo e com o foco, mesmo se outro programa estiver na frente.
+        O Windows barra quem não está em primeiro plano, então usamos o truque do Alt + AttachThreadInput."""
+        try:
+            j.deiconify()
+            j.lift()
+            j.attributes('-topmost', True)
+            j.update_idletasks()
+            if sys.platform == 'win32':
+                u = ctypes.windll.user32
+                hwnd = u.GetParent(j.winfo_id()) or j.winfo_id()
+                if u.IsIconic(hwnd):
+                    u.ShowWindow(hwnd, 9)
+                u.keybd_event(0x12, 0, 0, 0)  # um Alt "solto" libera o SetForegroundWindow
+                u.keybd_event(0x12, 0, 2, 0)
+                frente = u.GetForegroundWindow()
+                meu = ctypes.windll.kernel32.GetCurrentThreadId()
+                outro = u.GetWindowThreadProcessId(frente, None) if frente else 0
+                if outro and outro != meu:
+                    u.AttachThreadInput(outro, meu, True)
+                u.BringWindowToTop(hwnd)
+                u.SetForegroundWindow(hwnd)
+                if outro and outro != meu:
+                    u.AttachThreadInput(outro, meu, False)
+            j.focus_force()
+            # fica por cima só ao abrir; depois volta ao normal para não atrapalhar o resto
+            j.after(400, lambda: j.winfo_exists() and j.attributes('-topmost', False))
+        except tk.TclError:
+            pass
+
+    def apresentar(self, j):
+        """Visual + frente. Chamado sempre que uma janela de ferramenta abre ou é reaberta."""
+        self.estilizar(j)
+        self.trazer_frente(j)
+
     def canto_nova_janela(self):
-        n = sum(1 for a in ('janela_sql', 'janela_ps', 'janela_senhas', 'janela_jira') if getattr(self, a, None))
+        n = sum(1 for a in ('janela_sql', 'janela_ps', 'janela_senhas', 'janela_jira', 'janela_lista_jira') if getattr(self, a, None))
         return 140 + 36 * n, 90 + 36 * n
 
     def abrir_janela(self, attr, classe):
         j = getattr(self, attr)
         if j:
             try:
-                j.deiconify()
-                j.lift()
-                j.focus_force()
+                self.trazer_frente(j)
                 return
             except tk.TclError:
                 setattr(self, attr, None)
         classe(self)
+        self.apresentar(getattr(self, attr))
 
     def abrir_sql(self):
         self.abrir_janela('janela_sql', GuardadorSQL)
@@ -3441,11 +3782,13 @@ class Claudinho:
         self.jira['buscando'] = False
         if erro:
             self.jira['erro'] = erro
+            self.raiz.after(50, self.preencher_lista_jira)
             if manual:
                 self.falar(f'Jira: {erro}', 4)
             return
         self.jira['erro'] = ''
         vistos = set(self.cfg.get('jira_vistos', []))
+        self.raiz.after(50, self.preencher_lista_jira)
         novos = [i for i in itens if i['chave'] not in vistos]
         self.jira['itens'] = itens
         if novos and vistos:  # na primeira busca de todas não avisa: seria tudo "novo"
@@ -3458,6 +3801,88 @@ class Claudinho:
         self.cfg['jira_vistos'] = sorted(vistos | {i['chave'] for i in itens})[-300:]
         salvar_cfg(self.cfg)
 
+    def abrir_jira(self):
+        """A lista dos DEC (com status e sprint) numa janela. É o que o Ctrl+Alt+J abre."""
+        if not self.jira_configurado():
+            self.configurar_jira()
+            return
+        if self.janela_lista_jira:
+            try:
+                self.trazer_frente(self.janela_lista_jira)
+                self.atualizar_jira(manual=False)
+                return
+            except tk.TclError:
+                self.janela_lista_jira = None
+        from tkinter import ttk
+        j = self.janela_lista_jira = tk.Toplevel(self.raiz)
+        j.title('Claudinho · Meus DEC')
+        j.geometry('980x420+%d+%d' % self.canto_nova_janela())
+        j.minsize(640, 260)
+        topo = tk.Frame(j, padx=8, pady=6)
+        topo.pack(fill='x')
+        self.res_jira = tk.Label(topo, text='', anchor='w')
+        self.res_jira.pack(side='left')
+        tk.Button(topo, text='Abrir o quadro', command=self.abrir_quadro).pack(side='right')
+        tk.Button(topo, text='Atualizar', command=lambda: self.atualizar_jira(manual=True)).pack(side='right', padx=6)
+        cols = ('chave', 'resumo', 'status', 'sprint', 'prio')
+        arv = self.arv_jira = ttk.Treeview(j, columns=cols, show='headings', selectmode='browse')
+        for c, t, w in (('chave', 'Chamado', 80), ('resumo', 'Resumo', 330), ('status', 'Status', 160),
+                        ('sprint', 'Sprint', 250), ('prio', 'Prioridade', 90)):
+            arv.heading(c, text=t)
+            arv.column(c, width=w, anchor='w', stretch=(c == 'resumo'))
+        barra = ttk.Scrollbar(j, orient='vertical', command=arv.yview)
+        arv.configure(yscrollcommand=barra.set)
+        barra.pack(side='right', fill='y')
+        arv.pack(fill='both', expand=True, padx=(8, 0), pady=(0, 8))
+        arv.bind('<Double-Button-1>', lambda e: self.abrir_dec_selecionado())
+        arv.bind('<Return>', lambda e: self.abrir_dec_selecionado())
+        j.bind('<Escape>', lambda e: self.fechar_lista_jira())
+        j.protocol('WM_DELETE_WINDOW', self.fechar_lista_jira)
+        arv.tag_configure('zebra', background=J_ZEBRA)
+        arv.tag_configure('teste', foreground=J_DESTAQUE)
+        self.preencher_lista_jira()
+        self.atualizar_jira()
+        self.apresentar(j)
+
+    def fechar_lista_jira(self):
+        if self.janela_lista_jira:
+            self.janela_lista_jira.destroy()
+        self.janela_lista_jira = None
+
+    def preencher_lista_jira(self):
+        if not self.janela_lista_jira:
+            return
+        arv = self.arv_jira
+        arv.delete(*arv.get_children())
+        itens = self.jira['itens'] or []
+        for it in itens:
+            sp = it.get('sprint') or 'sem sprint'
+            arv.insert('', 'end', iid=it['chave'], tags=(('zebra',) if len(arv.get_children()) % 2 else ()) +
+                       (('teste',) if 'test' in it['status'].lower() else ()), values=(it['chave'], it['resumo'], it['status'],
+                                                           sp + (' (ativa)' if it.get('sprint_estado') == 'active' else ''),
+                                                           it.get('prioridade', '')))
+        por = {}
+        for it in itens:
+            por[it['status']] = por.get(it['status'], 0) + 1
+        resumo = ' · '.join(f'{k} {v}' for k, v in sorted(por.items(), key=lambda kv: -kv[1]))
+        self.res_jira.config(text=(f'{len(itens)} pra você: ' + resumo) if itens else
+                             (self.jira['erro'] or ('nenhum em aberto' if self.jira['itens'] is not None else 'buscando…')))
+
+    def abrir_dec_selecionado(self):
+        sel = self.arv_jira.selection()
+        if sel:
+            self.abrir_dec(sel[0])
+
+    def abrir_quadro(self):
+        import webbrowser
+        j = self.cfg.get('jira') or {}
+        site = j.get('site', '').replace('https://', '').strip('/')
+        quadros = [i.get('quadro') for i in (self.jira['itens'] or []) if i.get('quadro')]
+        proj = j.get('projeto') or 'DEC'
+        if site:
+            webbrowser.open(f'https://{site}/jira/software/projects/{proj}/boards/{quadros[0]}' if quadros
+                            else f'https://{site}/jira/software/projects/{proj}/summary')
+
     def abrir_dec(self, chave):
         import webbrowser
         site = (self.cfg.get('jira') or {}).get('site', '').replace('https://', '').strip('/')
@@ -3467,8 +3892,7 @@ class Claudinho:
     def configurar_jira(self):
         if self.janela_jira:
             try:
-                self.janela_jira.deiconify()
-                self.janela_jira.lift()
+                self.trazer_frente(self.janela_jira)
                 return
             except tk.TclError:
                 self.janela_jira = None
@@ -3507,6 +3931,9 @@ class Claudinho:
             if site and not re.fullmatch(r'[A-Za-z0-9.-]+(:\d+)?', site):
                 aviso.config(text='o site tem que ser só o endereço, tipo empresa.atlassian.net')
                 return
+            if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{1,9}', vars_['projeto'].get().strip() or 'DEC'):
+                aviso.config(text='projeto é a sigla dos chamados, tipo DEC (a parte antes do número, como DEC-23)')
+                return
             token = vars_['token'].get().strip()
             novo = {'site': site, 'email': vars_['email'].get().strip(),
                     'projeto': vars_['projeto'].get().strip().upper() or 'DEC', 'token': atual.get('token', '')}
@@ -3542,6 +3969,7 @@ class Claudinho:
         tk.Button(linha, text='Criar token no Atlassian', command=criar_token).pack(side='left')
         tk.Button(linha, text='Fechar', command=fechar, width=8).pack(side='right')
         tk.Button(linha, text='Testar e salvar', command=salvar, bg=LARANJA, fg='white').pack(side='right', padx=6)
+        self.apresentar(j)
         j.protocol('WM_DELETE_WINDOW', fechar)
 
     def linhas_jira(self, completo=False):
@@ -3556,9 +3984,12 @@ class Claudinho:
         itens = j['itens']
         if not completo:
             return [(f'Jira: {len(itens)} DEC pra você', LARANJA, False)] if itens else []
-        out = [(f'Jira · DEC pra você ({len(itens)})', APAGADO, True)]
+        ativas = [i.get('sprint') for i in itens if i.get('sprint_estado') == 'active']
+        sprint = max(set(ativas), key=ativas.count) if ativas else ''
+        out = [(f'Jira · DEC pra você ({len(itens)})' + (f' · {curto(sprint, 24)}' if sprint else ''), APAGADO, True)]
         for it in itens[:6]:
-            out.append((f"{it['chave']} · {curto(it['resumo'], 38)} · {it['status']}", TEXTO, False))
+            extra = '' if it.get('sprint') == sprint else f" · {curto(it.get('sprint') or 'sem sprint', 18)}"
+            out.append((f"{it['chave']} · {it['status']} · {curto(it['resumo'], 30)}{extra}", TEXTO, False))
         if len(itens) > 6:
             out.append((f'… e mais {len(itens) - 6}', APAGADO, False))
         if not itens:
@@ -3579,6 +4010,10 @@ class Claudinho:
 
     def carregar_atalhos(self, avisar=False):
         itens, erros = [], []
+        for i, texto in self.atalhos_fixos().items():  # as funcionalidades do próprio Claudinho
+            p = parse_atalho(texto) if texto else None
+            if p:
+                itens.append({'atalho': texto, 'mods': p[0], 'vk': p[1], 'acao': 'interno', 'valor': i})
         for arq in arquivos_hk():
             try:
                 with open(arq, encoding='utf-8-sig') as f:
@@ -3645,6 +4080,11 @@ class Claudinho:
 
     def rodar_atalho(self, it):
         acao, valor = it['acao'], it['valor']
+        if acao == 'interno':
+            for i, _, metodo, _ in ACOES_FIXAS:
+                if i == valor:
+                    getattr(self, metodo)()
+            return
         colar = acao.startswith('colar')
         base = 'texto' if acao in ('colar', 'copiar') else acao.replace('colar-', '')
         if base == 'abrir':
@@ -3673,6 +4113,110 @@ class Claudinho:
         if colar:
             self.colar_no_foco()
         self.falar('colado!' if colar else 'copiado!', 1.5)
+
+    def atalhos_fixos(self):
+        """id -> texto do atalho (o que você configurou; sem configurar, o de fábrica)."""
+        guardados = self.cfg.get('atalhos_fixos') or {}
+        return {i: guardados.get(i, padrao) for i, _, _, padrao in ACOES_FIXAS}
+
+    def atalho_tela_toda(self):
+        self.var_tela_toda.set(not self.var_tela_toda.get())
+        self.alternar_tela_toda()
+
+    def atalho_fixar(self):
+        self.var_fixo.set(not self.var_fixo.get())
+        self.alternar_fixo()
+
+    def atalho_cesta(self):
+        self.var_cesta.set(not self.var_cesta.get())
+        self.alternar_cesta()
+
+    def atalho_pomodoro(self):
+        self.iniciar_timer('foco', 25)
+
+    def configurar_atalhos(self):
+        if getattr(self, 'janela_atalhos', None):
+            try:
+                self.trazer_frente(self.janela_atalhos)
+                return
+            except tk.TclError:
+                self.janela_atalhos = None
+        j = self.janela_atalhos = tk.Toplevel(self.raiz)
+        j.title('Claudinho · Atalhos das funcionalidades')
+        j.geometry('+%d+%d' % self.canto_nova_janela())
+        j.resizable(False, False)
+        corpo = tk.Frame(j, padx=14, pady=10)
+        corpo.pack()
+        tk.Label(corpo, justify='left', fg='#777777', wraplength=470,
+                 text='Clique no campo e aperte a combinação que você quer (precisa de Ctrl, Alt ou Win). '
+                      'Backspace limpa. Os atalhos valem em qualquer programa. No teclado ABNT2, Ctrl+Alt+letra é o AltGr e pode roubar '
+                      'um caractere (€, ¢…); se algo parar de digitar, use Ctrl+Shift+Alt ou a tecla Win.').grid(row=0, column=0, columnspan=3, sticky='w', pady=(0, 8))
+        atuais = self.atalhos_fixos()
+        vars_ = {}
+        alt_bit = 0x20000 if sys.platform == 'win32' else 0x8
+
+        def capturar(ev, var):
+            nome = ev.keysym
+            if nome in ('Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R', 'Super_L', 'Super_R', 'Meta_L',
+                        'Meta_R', 'ISO_Level3_Shift', 'Caps_Lock', 'Num_Lock'):
+                return 'break'
+            if nome == 'BackSpace' and not ev.state & (0x4 | alt_bit):
+                var.set('')
+                return 'break'
+            partes = []
+            if ev.state & 0x4:
+                partes.append('ctrl')
+            if ev.state & alt_bit:
+                partes.append('alt')
+            if ev.state & 0x1:
+                partes.append('shift')
+            tecla = TECLAS_TK.get(nome.lower(), nome.lower())
+            if partes and parse_atalho('+'.join(partes + [tecla])):
+                var.set('+'.join(partes + [tecla]))
+            return 'break'
+        for n, (i, nome, _, _) in enumerate(ACOES_FIXAS, 1):
+            tk.Label(corpo, text=nome, anchor='w').grid(row=n, column=0, sticky='w', pady=2)
+            v = tk.StringVar(value=atuais[i])
+            e = tk.Entry(corpo, textvariable=v, width=20, justify='center')
+            e.grid(row=n, column=1, padx=8)
+            e.bind('<KeyPress>', lambda ev, v=v: capturar(ev, v))
+            tk.Button(corpo, text='limpar', command=lambda v=v: v.set(''), width=6).grid(row=n, column=2)
+            vars_[i] = v
+        aviso = tk.Label(corpo, text='', fg='#B04A2E', wraplength=470, justify='left')
+        aviso.grid(row=len(ACOES_FIXAS) + 1, column=0, columnspan=3, sticky='w', pady=(8, 0))
+
+        def salvar():
+            novo, usados = {}, {}
+            for i, v in vars_.items():
+                t = v.get().strip().lower()
+                if t:
+                    p = parse_atalho(t)
+                    if not p:
+                        aviso.config(text=f'não entendi "{t}"')
+                        return
+                    if p in usados:
+                        aviso.config(text=f'"{t}" está em duas funcionalidades')
+                        return
+                    usados[p] = i
+                novo[i] = t
+            self.cfg['atalhos_fixos'] = novo
+            salvar_cfg(self.cfg)
+            self.carregar_atalhos()
+            ocupados = [it['atalho'] for n, it in enumerate(self.hk_itens, 1) if self.atalhos.status.get(n) is False]
+            if ocupados:
+                aviso.config(text='salvo, mas já em uso por outro programa: ' + ', '.join(ocupados), fg='#B04A2E')
+            else:
+                aviso.config(text='salvo!', fg='#2E7D32')
+
+        def fechar():
+            self.janela_atalhos = None
+            j.destroy()
+        linha = tk.Frame(corpo)
+        linha.grid(row=len(ACOES_FIXAS) + 2, column=0, columnspan=3, sticky='e', pady=(10, 0))
+        tk.Button(linha, text='Salvar', command=salvar, bg=LARANJA, fg='white', width=9).pack(side='left', padx=6)
+        tk.Button(linha, text='Fechar', command=fechar, width=9).pack(side='left')
+        j.protocol('WM_DELETE_WINDOW', fechar)
+        self.apresentar(j)
 
     def atalhos_prontos(self):
         while True:
@@ -3736,6 +4280,7 @@ class Claudinho:
             if estado.pop('d', None):
                 salvar_cfg(self.cfg)
         menu = tk.Menu(j, tearoff=0)
+        estilo_menu(menu)
         menu.add_command(label='Zerar o placar', command=self.zerar_placar)
         menu.add_command(label='Tirar a cesta', command=self.tirar_cesta_pelo_menu)
         cv = self.cv_cesta
@@ -4212,6 +4757,10 @@ class Claudinho:
             else:
                 texto, cor, negrito = linha
                 a = c.create_text(0, y, text=texto, fill=cor, anchor='w', font=(fonte[0], fonte[1], 'bold' if negrito else 'normal'))
+                limite = direita - 4 - 2 * pad
+                while len(texto) > 6 and c.bbox(a)[2] - c.bbox(a)[0] > limite:  # não cabe: corta com reticências
+                    texto = texto[:-4].rstrip() + '…'
+                    c.itemconfigure(a, text=texto)
                 ids.append(a)
                 bb = c.bbox(a)
                 largura = bb[2] - bb[0]
@@ -4220,7 +4769,7 @@ class Claudinho:
         largura = min(maior + 2 * pad, direita - 4)
         esquerda = direita - largura
         topo = base - lh * len(linhas) - 2 * pad
-        borda = AMARELO if modo == 'atencao' and self.quadro % 6 < 3 else '#3A3A3A'
+        borda = AMARELO if modo == 'atencao' and self.quadro % 6 < 3 else B_BORDA
         self.retangulo_redondo(esquerda, topo, direita, base, 10, FUNDO_BALAO, borda)
         c.create_polygon(direita - 2, base - 22, direita + 8, base - 14, direita - 2, base - 10, fill=FUNDO_BALAO, outline=FUNDO_BALAO)
         for i in ids:

@@ -12,8 +12,9 @@ seu consumo ao passar o mouse. Feito em Python + tkinter, sem dependências exte
 - **Anda na barra de tarefas**, passa entre monitores por pulo ou portal, cai com gravidade quando você solta e pode ser arremessado.
 - **Mostra informações:** tokens e modelo favorito do Claude Code, foco e respostas no app, bateria, hora.
 - **Conversa:** clique nele, escreva ou dite, e a pergunta vai para o app do Claude.
-- **Ferramentas:** guardador de SQL, comandos PowerShell salvos, senhas (criptografadas pelo Windows), atalhos de teclado `.hk`, lembretes e pomodoro, seus chamados do Jira.
+- **Ferramentas:** guardador de SQL, comandos PowerShell salvos, senhas (criptografadas pelo Windows), atalhos de teclado `.hk`, lembretes e pomodoro, seus chamados do Jira (com status e sprint, abre no Ctrl+Alt+J).
 - **Diversão:** acessórios, caminha, cesta de basquete, biscoito, animações.
+- **Aparência:** três mascotes (Claudinho, Galinha e Gatinho) e tema claro ou escuro para janelas e balões.
 
 Detalhes de cada recurso no [LEIAME.md](LEIAME.md).
 

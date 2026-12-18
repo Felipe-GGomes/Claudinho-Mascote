@@ -31,8 +31,14 @@
 - **Comandos PowerShell salvos:** roda com 1 clique, copia o resultado, pergunta antes (opcional) e limpa a área de transferência (opcional). Sem janela e sem administrador.
 - **Senhas (nome e senha):** criptografadas pelo Windows (DPAPI), copiadas com 1 clique e apagadas da área de transferência em 20 s.
 - **Atalhos de teclado `.hk`:** atalhos globais em arquivo de texto, com as ações colar, copiar, abrir, ps, sql e senha. Recarrega sozinho ao salvar.
-- **Jira:** mostra os DEC em aberto atribuídos a você, avisa quando chega um novo e abre no navegador.
+- **Jira:** mostra os DEC em aberto atribuídos a você, com **status** e **sprint**, avisa quando chega um novo e abre no navegador. **Ctrl+Alt+J** abre a lista numa janela (duplo clique abre o chamado; "Abrir o quadro" abre o quadro da sprint).
+- **Atalhos das funcionalidades:** cada função (Claude, conversa, SQL, PowerShell, senhas, sons, dormir, tela toda, fixar, cesta, pomodoro, biscoito, visual, mascote, tema, Jira) pode ter o seu atalho global, escolhido apertando as teclas.
 - **Lembretes** de 5, 15, 25 e 50 min e **pomodoro** 25 + 5, com contagem de ciclos.
+
+## Aparência
+- **Mascotes:** o Claudinho (Clawd laranja), a **Galinha** (crista, bico, asinhas e pés) ou o **Gatinho** (laranja de listras, orelhas pontudas e rabo que balança), com as mesmas animações e acessórios. Galinha e gato têm frases próprias.
+- **Tema claro ou escuro**, separado para as janelas (SQL, senhas, PowerShell, Jira, atalhos) e para os balões e a caixa de conversa. No Windows a barra de título acompanha o tema escuro, e o menu do botão direito também usa o tema das janelas.
+- Janelas de ferramenta com visual único (faixa laranja, botões planos, campos com borda suave) e que abrem **forçadas na frente de tudo**, com foco.
 
 ## Interações
 - Clique duplo: pula e fala. Cinco cliques seguidos: fica tonto.

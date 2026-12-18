@@ -92,6 +92,20 @@ Ações: `colar`, `copiar`, `abrir` (site, pasta ou programa), `ps` (roda PowerS
 
 Botão direito → **Ferramentas → Jira → Configurar**: site (ex.: `empresa.atlassian.net`), e-mail, token de API (botão "Criar token no Atlassian") e projeto (DEC). Daí a cada 10 min ele busca os chamados em aberto atribuídos a você, mostra no balão (resumo ao passar o mouse, lista completa no botão direito → Abrir / fechar a lista), avisa quando chega um novo e deixa abrir cada um no navegador pelo menu. O token fica criptografado pelo Windows e só é enviado ao site que você informou (esta é a única coisa que o Claudinho faz na internet).
 
+**Ctrl+Alt+J** abre a lista dos seus DEC numa janela: chamado, resumo, **status**, **sprint** e prioridade (duplo clique abre no Jira; "Abrir o quadro" abre o quadro da sprint). O campo Sprint do Jira muda de site para site; o padrão é `customfield_10020`, e dá para trocar com `campo_sprint` em `claudinho.cfg.json`.
+
+## Mascotes e tema (versões 1.7 e 1.8)
+
+Botão direito → Aparência → **Mascote**: Claudinho, Galinha ou Gatinho (mesmas animações, acessórios e atalhos; galinha e gato têm frases próprias). Aparência → **Tema**: claro ou escuro, separado para as *janelas* (SQL, senhas, PowerShell, Jira, atalhos) e para os *balões e a caixa de conversa*. A troca vale na hora, com as janelas abertas, e fica salva. O menu do botão direito segue o tema das janelas. Nos atalhos das funcionalidades há também "Trocar de mascote" e "Alternar tema claro / escuro".
+
+## Visual das janelas
+
+Todas as janelas de ferramenta (lista do Jira, PowerShell, Senhas, SQL, atalhos, Jira) usam o mesmo visual claro, com faixa laranja no topo. É só cor e fonte, sem imagens, então não pesa na memória. Ao abrir (por atalho ou pelo menu) a janela vem **forçada na frente de tudo** e com o foco; depois ela volta a se comportar como janela normal.
+
+## Atalhos das funcionalidades
+
+Ferramentas → Atalhos de teclado → **Atalhos das funcionalidades**: cada função do Claudinho (abrir o Claude, conversar, SQL, PowerShell, senhas, sons, dormir, tela toda, fixar, cesta, pomodoro, biscoito, visual, Jira) pode ter um atalho global. Clique no campo e aperte a combinação (precisa de Ctrl, Alt ou Win). De fábrica só o Ctrl+Alt+J está ligado.
+
 ## Cesta de basquete
 
 Botão direito → **Diversão → Cesta de basquete**: aparece uma cesta (arraste pra onde quiser). **Jogue o Claudinho** (arraste rápido e solte) e, se ele passar de cima pra baixo pelo aro, marca 1 ponto com confete e sininho; a tabela rebate. O placar e o recorde aparecem na cesta. Botão direito na cesta: zerar o placar ou tirar.
