@@ -185,7 +185,7 @@ sozinho em toda sessão nova do Claude Code (se você usar o Claude Code).
 
 ## Novidades da 2.0
 
-- **Atualizar**: botão direito → *Procurar atualização (GitHub)…*. O repositório padrão é `Felipe-GGomes/Claudinho`; para outro, ponha `"repo": "dono/nome"` no `claudinho.cfg.json`.
+- **Atualizar**: botão direito → *Procurar atualização (GitHub)…*. O repositório padrão é `Felipe-GGomes/Claudinho-Mascote`; para outro, ponha `"repo": "dono/nome"` no `claudinho.cfg.json`.
 - **No que trabalhei hoje**: botão direito → Ferramentas (ou atalho em *Atalhos das funcionalidades*). Mostra as conversas do Claude Code do dia com início, fim e tempo ativo.
 - **Fixar aqui** faz os olhos seguirem o mouse.
 - **Cesta**: Diversão → Girar / Aumentar / Diminuir. **Caminha**: Jeito dele → Caminha → Aumentar / Diminuir. A galinha dorme em um ninho.

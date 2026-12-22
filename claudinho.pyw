@@ -630,7 +630,7 @@ def texto_resumo(itens, dia):
 
 
 # atualização pelo GitHub ------------------------------------------------------------------
-GITHUB_REPO = 'Felipe-GGomes/Claudinho'
+GITHUB_REPO = 'Felipe-GGomes/Claudinho-Mascote'
 GITHUB_API = os.environ.get('CLAUDINHO_API', 'https://api.github.com')
 GITHUB_RAW = os.environ.get('CLAUDINHO_RAW', 'https://raw.githubusercontent.com')
 
@@ -4165,7 +4165,7 @@ class Claudinho:
         if erro:
             if 'não encontrado' in erro:
                 from tkinter import simpledialog
-                novo = simpledialog.askstring('Claudinho', 'Não achei esse repositório. Digite dono/nome (ex.: Felipe-GGomes/Claudinho):',
+                novo = simpledialog.askstring('Claudinho', 'Não achei esse repositório. Digite dono/nome (ex.: Felipe-GGomes/Claudinho-Mascote):',
                                               initialvalue=repo, parent=self.raiz)
                 if novo and '/' in novo:
                     self.cfg['repo'] = novo.strip()

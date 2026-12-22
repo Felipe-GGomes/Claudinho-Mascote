@@ -25,6 +25,22 @@ Detalhes de cada recurso no [LEIAME.md](LEIAME.md).
 
 Para remover: `desinstalar.bat`.
 
+## Como ele é
+
+Três mascotes (Claudinho, Galinha e Gatinho), andando pela barra de tarefas e voando quando você pega no colo:
+
+![Os três mascotes andando e voando](docs/mascotes.png)
+
+Dormindo na caminha (a galinha dorme num ninho de palha):
+
+![Dormindo](docs/dormindo.png)
+
+Cesta de basquete, menu com tema escuro e a lista do Jira:
+
+![Cesta de basquete](docs/cesta.png)
+![Menu do botão direito](docs/menu.png)
+![Lista do Jira](docs/jira.png)
+
 ## Privacidade
 
 Tudo roda no seu PC. As únicas conexões com a internet são a busca do Jira (só se você configurar) e a checagem de atualização no GitHub (só quando você clica). Senhas e token ficam criptografados com o Windows (DPAPI).
