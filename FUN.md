@@ -66,3 +66,10 @@
 - `desinstalar.bat` remove os hooks e o início com o Windows.
 - Sem dependências externas e com uso baixo de memória (cerca de 27 MB parado).
 - Nenhuma conexão com a internet, exceto a busca do Jira, se configurada.
+
+## Novidades da 2.0
+- Olhos seguem o mouse quando ele está fixado.
+- Cesta vira para os dois lados e muda de tamanho; a caminha também, e a galinha tem um ninho.
+- Galinha bate as asas ao voar; o gato anda em 4 patas.
+- "No que trabalhei hoje": resumo do dia com os chats do Claude e os horários.
+- Botão de atualização pelo GitHub.

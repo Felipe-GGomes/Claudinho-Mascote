@@ -90,7 +90,7 @@ Ações: `colar`, `copiar`, `abrir` (site, pasta ou programa), `ps` (roda PowerS
 
 ## Jira (meus DEC)
 
-Botão direito → **Ferramentas → Jira → Configurar**: site (ex.: `empresa.atlassian.net`), e-mail, token de API (botão "Criar token no Atlassian") e projeto (DEC). Daí a cada 10 min ele busca os chamados em aberto atribuídos a você, mostra no balão (resumo ao passar o mouse, lista completa no botão direito → Abrir / fechar a lista), avisa quando chega um novo e deixa abrir cada um no navegador pelo menu. O token fica criptografado pelo Windows e só é enviado ao site que você informou (esta é a única coisa que o Claudinho faz na internet).
+Botão direito → **Ferramentas → Jira → Configurar**: site (ex.: `empresa.atlassian.net`), e-mail, token de API (botão "Criar token no Atlassian") e projeto (DEC). Daí a cada 10 min ele busca os chamados em aberto atribuídos a você, mostra no balão (resumo ao passar o mouse, lista completa no botão direito → Abrir / fechar a lista), avisa quando chega um novo e deixa abrir cada um no navegador pelo menu. O token fica criptografado pelo Windows e só é enviado ao site que você informou (além da checagem de atualização, que só roda quando você pede).
 
 **Ctrl+Alt+J** abre a lista dos seus DEC numa janela: chamado, resumo, **status**, **sprint** e prioridade (duplo clique abre no Jira; "Abrir o quadro" abre o quadro da sprint). O campo Sprint do Jira muda de site para site; o padrão é `customfield_10020`, e dá para trocar com `campo_sprint` em `claudinho.cfg.json`.
 
@@ -171,7 +171,7 @@ sozinho em toda sessão nova do Claude Code (se você usar o Claude Code).
 - Os outros eventos (mensagem enviada, fim da vez, erro, aviso de permissão, especialistas,
   ferramentas, compactação) vão por **hook http** direto para o boneco, que escuta em
   `127.0.0.1:47790`. Nenhum processo é aberto por chamada (2-7 ms por evento).
-- A única conexão com a internet é a busca do Jira (só se você configurar). Tudo o mais fica no seu PC.
+- As únicas conexões com a internet são a busca do Jira (só se você configurar) e a checagem de atualização no GitHub (só quando você clica). Tudo o mais fica no seu PC.
 - O boneco guarda os eventos em `~/.claude/claudinho/eventos.jsonl` só para lembrar onde as
   sessões estavam se for fechado; o hook apara o arquivo quando passa de 2 MB.
 
@@ -182,3 +182,10 @@ sozinho em toda sessão nova do Claude Code (se você usar o Claude Code).
   quem está atrás dela.
 - Não foi testado num Mac ainda: se algo sair estranho (fundo preto em vez de transparente,
   clique que não passa), avise quem te passou o Claudinho.
+
+## Novidades da 2.0
+
+- **Atualizar**: botão direito → *Procurar atualização (GitHub)…*. O repositório padrão é `Felipe-GGomes/Claudinho`; para outro, ponha `"repo": "dono/nome"` no `claudinho.cfg.json`.
+- **No que trabalhei hoje**: botão direito → Ferramentas (ou atalho em *Atalhos das funcionalidades*). Mostra as conversas do Claude Code do dia com início, fim e tempo ativo.
+- **Fixar aqui** faz os olhos seguirem o mouse.
+- **Cesta**: Diversão → Girar / Aumentar / Diminuir. **Caminha**: Jeito dele → Caminha → Aumentar / Diminuir. A galinha dorme em um ninho.

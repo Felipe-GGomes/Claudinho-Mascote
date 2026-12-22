@@ -27,7 +27,7 @@ Para remover: `desinstalar.bat`.
 
 ## Privacidade
 
-Tudo roda no seu PC. A única conexão com a internet é a busca do Jira, e só se você configurar. Senhas e token ficam criptografados com o Windows (DPAPI).
+Tudo roda no seu PC. As únicas conexões com a internet são a busca do Jira (só se você configurar) e a checagem de atualização no GitHub (só quando você clica). Senhas e token ficam criptografados com o Windows (DPAPI).
 
 ## Créditos e licença
 

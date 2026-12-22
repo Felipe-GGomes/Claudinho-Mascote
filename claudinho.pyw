@@ -22,7 +22,7 @@ import threading
 import time
 import re
 import tkinter as tk
-from datetime import datetime
+from datetime import datetime, timedelta
 import socketserver
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -40,7 +40,7 @@ CHAVE = '#010203'  # cor que vira transparente (Windows)
 MAC = sys.platform == 'darwin'
 FONTE = 'Segoe UI' if sys.platform == 'win32' else 'Helvetica Neue' if MAC else 'DejaVu Sans'
 FUNDO_BALAO = '#1F1F1F'
-VERSAO = '1.8'
+VERSAO = '2.0'
 # visual das janelas de ferramenta e dos balões: dois temas cada, trocáveis no menu (Aparência > Tema)
 PALETA_J = {
     'claro': dict(fundo='#FAF6F2', campo='#FFFFFF', texto='#2B2623', apagado='#8A7F76', borda='#E3D8CF', botao='#EDE5DD',
@@ -151,9 +151,9 @@ def _galinha():
     for x in (2, 13):
         cores[(x, 2)] = '#EFE7DA'
     bracos = [(1, 2), (1, 3), (14, 2), (14, 3)]  # asinhas pendentes nas laterais
-    pernas = [(5, 4), (10, 4), (6, 4), (9, 4)]
+    pernas = [(5, 4), (10, 4)]  # galinha tem duas pernas (o Clawd é que tem quatro)
     return dict(corpo=corpo, bracos=bracos, pernas=pernas, olhos=OLHOS, cor='#FBF7EF', cores=cores,
-                cor_bracos='#E6D9C6', cor_pernas='#F2A93B', nome='Galinha', olho_alto=0.55)
+                cor_bracos='#E6D9C6', cor_pernas='#F2A93B', nome='Galinha', olho_alto=0.55, bate_asas=True)
 
 
 def _gato():
@@ -175,12 +175,12 @@ def _gato():
         cores[(x, 2)] = '#F28FA8'  # nariz
     for x in range(5, 11):
         cores[(x, 3)] = '#F6E3C8'  # barriguinha
-    bracos = [(0, 2), (1, 2), (14, 2)]
+    bracos = []  # gato anda em quatro patas: sem braços (as patas da frente levantam no lugar)
     pernas = [(5, 4), (10, 4), (6, 4), (9, 4)]
     cr, es = '#D98A45', '#B8662A'
     rabo = [(14, 3, cr, False), (15, 3, es, False), (14, 4, cr, False), (15, 4, cr, False), (15, 2, es, True)]
     return dict(corpo=corpo, bracos=bracos, pernas=pernas, olhos=OLHOS, cor='#E9A15B', cores=cores,
-                cor_bracos='#E9A15B', cor_pernas=cr, nome='Gato', extras=rabo, olho_alto=0.7)
+                cor_bracos='#E9A15B', cor_pernas=cr, nome='Gato', extras=rabo, olho_alto=0.7, patas_braco=True)
 
 
 MASCOTES = {'claudinho': dict(corpo=CORPO, bracos=BRACOS, pernas=PERNAS, olhos=OLHOS, cor=LARANJA, cores={},
@@ -548,6 +548,132 @@ def pastas_projetos():
         if d not in unicas and os.path.isdir(d):
             unicas.append(d)
     return unicas
+
+
+GAP_ATIVO = 10 * 60  # pausa maior que 10 min não conta como tempo trabalhado
+
+
+def _texto_msg(msg):
+    c = msg.get('content') if isinstance(msg, dict) else msg
+    if isinstance(c, list):
+        c = ' '.join(x.get('text', '') for x in c if isinstance(x, dict) and x.get('type') == 'text')
+    return c if isinstance(c, str) else ''
+
+
+def resumo_do_dia(dia=None):
+    """Conversas do Claude Code usadas num dia (00:00 a 23:59 locais): título, projeto, início, fim e tempo ativo."""
+    dia = dia or datetime.now().date()
+    ini = datetime.combine(dia, datetime.min.time())
+    fim = ini + timedelta(days=1)
+    saida = []
+    for raiz in pastas_projetos():
+        for dp, _, arqs in os.walk(raiz):
+            for nome in arqs:
+                if not nome.endswith('.jsonl'):
+                    continue
+                arq = os.path.join(dp, nome)
+                try:
+                    if datetime.fromtimestamp(os.path.getmtime(arq)) < ini:
+                        continue
+                    marcas, titulo, ai, resumo, primeira, cwd_de = [], '', '', '', '', {}
+                    with open(arq, encoding='utf-8', errors='replace') as f:
+                        for linha in f:
+                            if '"timestamp"' not in linha and 'itle' not in linha and '"summary"' not in linha:
+                                continue
+                            try:
+                                d = json.loads(linha)
+                            except ValueError:
+                                continue
+                            if not isinstance(d, dict):
+                                continue
+                            titulo = d.get('customTitle') or titulo
+                            ai = d.get('aiTitle') or ai
+                            if d.get('type') == 'summary' and d.get('summary'):
+                                resumo = d['summary']
+                            ts = d.get('timestamp')
+                            if not isinstance(ts, str):
+                                continue
+                            try:
+                                t = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+                                t = t.astimezone().replace(tzinfo=None) if t.tzinfo else t
+                            except ValueError:
+                                continue
+                            marcas.append(t)
+                            cwd_de[t] = d.get('cwd') or ''
+                            if not primeira and d.get('type') == 'user' and not d.get('isMeta'):
+                                txt = _texto_msg(d.get('message')).strip()
+                                if txt and not txt.startswith(('<', 'Caveat', '[Request')):
+                                    primeira = txt
+                    marcas = sorted(t for t in marcas if ini <= t < fim)
+                    if not marcas:
+                        continue
+                    ativo = sum((b - a).total_seconds() for a, b in zip(marcas, marcas[1:]) if (b - a).total_seconds() < GAP_ATIVO)
+                    nome_chat = titulo or ai or resumo or re.sub(r'\s+', ' ', primeira)[:70] or nome[:-6]
+                    cwd = next((cwd_de[t] for t in reversed(marcas) if cwd_de.get(t)), '')
+                    projeto = os.path.basename((cwd or '').rstrip('/\\')) or os.path.basename(dp)
+                    saida.append({'chat': nome_chat, 'projeto': projeto, 'ini': marcas[0], 'fim': marcas[-1], 'ativo': ativo})
+                except OSError:
+                    continue
+    return sorted(saida, key=lambda r: r['ini'])
+
+
+def texto_resumo(itens, dia):
+    if not itens:
+        return f'{dia.strftime("%d/%m/%Y")}: nenhuma conversa do Claude Code.'
+    linhas = [f'No que trabalhei em {dia.strftime("%d/%m/%Y")}:']
+    for r in itens:
+        h = int(r['ativo'] // 60)
+        linhas.append(f"- {r['chat']} ({r['projeto']}): {r['ini']:%H:%M} às {r['fim']:%H:%M}, {h // 60}h{h % 60:02d} ativo")
+    total = int(sum(r['ativo'] for r in itens) // 60)
+    linhas.append(f'Total ativo: {total // 60}h{total % 60:02d}')
+    return '\n'.join(linhas)
+
+
+# atualização pelo GitHub ------------------------------------------------------------------
+GITHUB_REPO = 'Felipe-GGomes/Claudinho'
+GITHUB_API = os.environ.get('CLAUDINHO_API', 'https://api.github.com')
+GITHUB_RAW = os.environ.get('CLAUDINHO_RAW', 'https://raw.githubusercontent.com')
+
+
+def _versao_tupla(v):
+    return tuple(int(x) for x in re.findall(r'\d+', v or '0')[:3]) or (0,)
+
+
+def buscar_atualizacao(repo):
+    """(tag_mais_nova, erro). Só pergunta ao GitHub qual é a última versão publicada."""
+    import urllib.error
+    import urllib.request
+    cab = {'Accept': 'application/vnd.github+json', 'User-Agent': 'claudinho'}
+    try:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f'{GITHUB_API}/repos/{repo}/releases/latest', headers=cab), timeout=15) as r:
+                return json.loads(r.read().decode('utf-8')).get('tag_name', ''), ''
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+        with urllib.request.urlopen(urllib.request.Request(f'{GITHUB_API}/repos/{repo}/tags', headers=cab), timeout=15) as r:
+            tags = [t.get('name', '') for t in json.loads(r.read().decode('utf-8'))]
+        return (max(tags, key=_versao_tupla) if tags else ''), ''
+    except urllib.error.HTTPError as e:
+        return '', ('repositório não encontrado (privado ou nome errado)' if e.code == 404 else f'GitHub respondeu {e.code}')
+    except (urllib.error.URLError, OSError, ValueError):
+        return '', 'sem conexão com o GitHub'
+
+
+def baixar_versao(repo, tag):
+    """(código, erro): baixa o claudinho.pyw daquela tag e confere que é um programa válido."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f'{GITHUB_RAW}/{repo}/{tag}/claudinho.pyw', headers={'User-Agent': 'claudinho'}), timeout=30) as r:
+            cod = r.read().decode('utf-8')
+        compile(cod, 'claudinho.pyw', 'exec')
+        if 'VERSAO =' not in cod or 'class Claudinho' not in cod:
+            return '', 'o arquivo baixado não parece o Claudinho'
+        return cod, ''
+    except SyntaxError:
+        return '', 'o arquivo baixado está corrompido'
+    except Exception:
+        return '', 'não consegui baixar a nova versão'
 
 
 def nome_modelo(m):
@@ -1079,6 +1205,8 @@ HK_EXEMPLO = """# Atalhos do Claudinho (.hk). Uma linha por atalho:   atalho = a
 # funcionalidades que podem ganhar um atalho global: (id, nome no menu, método, atalho de fábrica)
 ACOES_FIXAS = [
     ('jira', 'Jira: abrir a lista dos meus DEC', 'abrir_jira', 'ctrl+alt+j'),
+    ('trabalhei', 'No que trabalhei hoje (conversas do Claude)', 'abrir_trabalhei', ''),
+    ('atualizar', 'Procurar atualização no GitHub', 'procurar_atualizacao', ''),
     ('claude', 'Abrir o Claude', 'abrir_app', ''),
     ('conversar', 'Conversar com o Claudinho', 'abrir_conversa', ''),
     ('lista', 'Abrir / fechar a lista de informações', 'alternar', ''),
@@ -1564,7 +1692,7 @@ class Claudinho:
         self._dormiu_na_cama = False
         self.janela_cama = None
         self.janela_sql = self.janela_ps = self.janela_senhas = self.janela_jira = self.janela_cesta = None
-        self.janela_lista_jira = self.janela_atalhos = None
+        self.janela_lista_jira = self.janela_atalhos = self.janela_trabalhei = None
         self.menu_aberto = False
         self.sem_balao_ate = 0.0
         self.fila_main, self.fila_hk = queue.Queue(), queue.Queue()
@@ -1733,8 +1861,13 @@ class Claudinho:
         cama = novo_menu(comp)
         cama.add_command(label='Colocar a caminha', command=self.colocar_cama)
         cama.add_command(label='Ir pra caminha agora', command=lambda: self.ir_pra_cama(dormir=False))
+        cama.add_separator()
+        cama.add_command(label='Aumentar', command=lambda: self.tamanho_cama(1.2))
+        cama.add_command(label='Diminuir', command=lambda: self.tamanho_cama(1 / 1.2))
+        cama.add_command(label='Tamanho normal', command=lambda: self.tamanho_cama(None))
+        cama.add_separator()
         cama.add_command(label='Tirar a caminha', command=self.tirar_cama)
-        comp.add_cascade(label='Caminha', menu=cama)
+        comp.add_cascade(label='Caminha (ninho, para a galinha)', menu=cama)
         c0.add_cascade(label='Jeito dele', menu=comp)
 
         # Ferramentas: o que você guarda e roda
@@ -1750,6 +1883,7 @@ class Claudinho:
         hk.add_separator()
         hk.add_command(label='Atalhos das funcionalidades…', command=self.configurar_atalhos)
         ferr.add_cascade(label='Atalhos de teclado', menu=hk)
+        ferr.add_command(label='No que trabalhei hoje…', command=self.abrir_trabalhei)
         ferr.add_cascade(label='Jira (meus DEC)', menu=self.sub_jira)
         lemb = novo_menu(ferr)
         for n in (5, 15, 25, 50):
@@ -1764,6 +1898,10 @@ class Claudinho:
         div = novo_menu(c0)
         self.var_cesta = tk.BooleanVar(value=bool(self.cfg.get('cesta', False)))
         div.add_checkbutton(label='Cesta de basquete (me joga nela!)', variable=self.var_cesta, command=self.alternar_cesta)
+        div.add_command(label='Girar a cesta (virar pro outro lado)', command=self.girar_cesta)
+        div.add_command(label='Aumentar a cesta', command=lambda: self.tamanho_cesta(1.2))
+        div.add_command(label='Diminuir a cesta', command=lambda: self.tamanho_cesta(1 / 1.2))
+        div.add_command(label='Tamanho normal da cesta', command=lambda: self.tamanho_cesta(None))
         div.add_command(label='Zerar o placar', command=self.zerar_placar)
         div.add_separator()
         div.add_command(label='Dar um biscoito', command=self.dar_biscoito)
@@ -1774,6 +1912,7 @@ class Claudinho:
             self.var_inicio = tk.BooleanVar(value=inicia_com_windows())
             c0.add_checkbutton(label='Iniciar com o Windows', variable=self.var_inicio,
                                command=lambda: definir_inicio(self.var_inicio.get()))
+        c0.add_command(label='Procurar atualização (GitHub)…', command=self.procurar_atualizacao)
         c0.add_command(label=f'Claudinho {VERSAO}', state='disabled')
         c0.add_command(label='Fechar o Claudinho', command=self.sair)
         if not (sys.platform == 'win32' or MAC):  # no Linux o menu não trava: avisa quando fechar
@@ -1867,7 +2006,7 @@ class Claudinho:
         agora = time.time()
         dt = min(0.5, agora - self.ult_passo)
         self.ult_passo = agora
-        sono = modo == 'ocioso' and agora - self.ultimo_evento > SONO_FUNDO
+        sono = self.dormindo_agora(modo)
         if modo in ('trabalhando', 'atencao', 'compactando', 'erro'):
             self.esticar = 0  # o trabalho já recomeçou: fica para a próxima
         livre = (modo in ('ocioso', 'suavez') and not sono and not self.segurando and not self.aberto
@@ -2267,13 +2406,19 @@ class Claudinho:
         import random
         self.proximo_comentario = time.time() + random.uniform(COMENTARIO_MIN, COMENTARIO_MAX)
 
+    def dormindo_agora(self, modo):
+        """Dormindo de verdade: sem sessão há 40 min. Mas indo para a caminha ele ainda está acordado."""
+        if self.andando and self.andando.get('cama'):
+            return False
+        return modo == 'ocioso' and time.time() - self.ultimo_evento > SONO_FUNDO
+
     def comentar_de_vez_em_quando(self, modo):
         """Solta um comentário sozinho de vez em quando. Fica quieto quando alguém precisa de você
         (o boneco já está acenando), no sono fundo, com o balão aberto ou se você desligou."""
         if time.time() < self.proximo_comentario:
             return
         self.agendar_comentario()
-        dormindo = modo == 'ocioso' and time.time() - self.ultimo_evento > SONO_FUNDO
+        dormindo = self.dormindo_agora(modo)
         if (not self.comentarios or dormindo or modo in ('atencao', 'erro') or self.aberto or self.sobre
                 or time.time() < self.fala_ate):
             return
@@ -2520,8 +2665,9 @@ class Claudinho:
         agora = agora_ms()
         vivas = self.estado.vivas(agora)
         modo = vivas[0].modo_atual(agora) if vivas else 'ocioso'
-        sono = modo == 'ocioso' and time.time() - self.ultimo_evento > SONO_FUNDO
+        sono = self.dormindo_agora(modo)
         self._sono = sono
+        self._deitado = False  # o boneco avisa se de fato deitou (cobertor e ninho só aparecem aí)
         self._livro = (modo == 'trabalhando' and vivas and vivas[0].desde and agora - vivas[0].desde > 5 * 60_000
                        and int(time.time() / 20) % 2 == 1)
         quieto = modo == 'ocioso' and not (self.aberto or self.sobre or self.andando or time.time() < self.fala_ate
@@ -2534,10 +2680,17 @@ class Claudinho:
         n_atencao = sum(1 for s in vivas if s.modo_atual(agora) == 'atencao')
         self.boneco(bx, by, modo, agentes, n_atencao, sono, self.em_chamas(vivas, agora))
         self.desenhar_portal(bx, by)
-        if self.na_cama and sono:  # cobertorzinho
+        if self.na_cama and self._deitado:  # cobertorzinho (galinha: a palha do ninho); só se ele está mesmo deitado
             ct = by + CH * PH - 2.2 * PH * 0.55
-            self.ret(bx - 2, ct, CW * PW + 4, CH * PH - (ct - by) + 1, '#5B7BD5')
-            self.ret(bx - 2, ct, CW * PW + 4, 3, '#8FA8EE')
+            if self.sprite['nome'] == 'Galinha':
+                self.ret(bx - 4, ct + 2, CW * PW + 8, CH * PH - (ct - by) - 1, '#C98F2B')
+                self.ret(bx - 4, ct, CW * PW + 8, 4, '#D9A441')
+                for i, (dx_, dy_) in enumerate(((6, 5), (22, 7), (41, 4), (58, 8), (73, 5), (86, 7))):
+                    self.ret(bx - 2 + dx_, ct + dy_, 9, 2, '#9A651B')
+                    self.ret(bx + dx_ + 3, ct - 3 + (i % 2) * 2, 2, 5, '#E3B955')
+            else:
+                self.ret(bx - 2, ct, CW * PW + 4, CH * PH - (ct - by) + 1, '#5B7BD5')
+                self.ret(bx - 2, ct, CW * PW + 4, 3, '#8FA8EE')
         # tamanho: desenha no normal e escala tudo a partir dos pés (o balão vem depois, sem escala)
         f = self.escala
         # grande demais: puxa para a esquerda para o chapéu e o "!" não cortarem na borda da janela
@@ -2586,6 +2739,9 @@ class Claudinho:
         PH = alto
 
         m = self.sprite
+        if m.get('bate_asas') and pendurado is not None:  # voando: a galinha bate as asas
+            bate = 1 + abs(math.sin(pendurado * 1.3)) * 1.6
+            braco = (bate, bate)
 
         def p(px, py, dy=0, dx=0, cor=None):
             self.ret(x + px * PW + dx, y + py * PH + dy, PW, PH, cor or m['cor'])
@@ -2593,13 +2749,16 @@ class Claudinho:
             p(px, py, cor=m['cores'].get((px, py)))
         for px, py in m['bracos']:
             p(px, py - (braco[0] if px < 8 else braco[1]), cor=m['cor_bracos'])
-        if polegar:  # joinha: um pixel em pé em cima do braço direito erguido
+        if polegar and m['bracos']:  # joinha: um pixel em pé em cima do braço direito erguido
             p(15, 2 - braco[1] - 1, cor=m['cor_bracos'])
         for ex_, ey_, cor_, balanca in m.get('extras', ()):  # rabo
             p(ex_, ey_, math.sin(time.time() * 3) * PH * 0.35 if balanca else 0, cor=cor_)
         for i, (px, py) in enumerate(m['pernas']):
             if pendurado is None:
-                p(px, py, -(pernas[i] if i < len(pernas) else 0), cor=m['cor_pernas'])
+                lev = pernas[i] if i < len(pernas) else 0
+                if m.get('patas_braco') and i < 2 and not any(pernas):  # gato: "acena" com as patas da frente
+                    lev += braco[0 if px < 8 else 1] * PH * 0.8
+                p(px, py, -lev, cor=m['cor_pernas'])
             else:
                 # pernas compridas balançando, cada uma num ritmo (esperneando no ar)
                 ginga = math.sin(pendurado + i * 1.7) * 2
@@ -2667,6 +2826,20 @@ class Claudinho:
                 olhar = (max(-1, min(1, round((self.raiz.winfo_pointerx() - centro) / 160))), 0)
             except tk.TclError:
                 pass
+        # fixado aqui: os olhos acompanham o mouse por toda a tela, também para cima e para baixo
+        seguindo = False
+        if (self.fixo and not self.andando and not self.segurando and not self.queda and not (sono_fundo and not self.sobre)
+                and modo in ('ocioso', 'suavez', 'trabalhando', 'atencao')):
+            try:
+                dx = self.raiz.winfo_pointerx() - (self.raiz.winfo_rootx() + x0 + W / 2)
+                dy_ = self.raiz.winfo_pointery() - (self.raiz.winfo_rooty() + y0 + CH * PH * 0.35)
+                vy = 0 if abs(dy_) < 60 else (1 if dy_ > 0 else -1)
+                if self.sprite['nome'] != 'Claudinho':
+                    vy = max(0, vy)  # a crista e as orelhas ficam em cima: o olho só desce
+                olhar = (0 if abs(dx) < 70 else (1 if dx > 0 else -1), vy)
+                seguindo = True
+            except tk.TclError:
+                pass
         # mouse por cima: ele acena (a não ser que já esteja com o braço ocupado)
         if self.sobre and modo in ('ocioso', 'trabalhando'):
             braco = (braco[0], 1 + int(t * 5) % 2)
@@ -2674,7 +2847,7 @@ class Claudinho:
         dt = t - self.pulo
         if 0 <= dt < 0.6:
             dy -= 16 * math.sin(math.pi * dt / 0.6)
-        fechado = (modo in ('ocioso', 'compactando') and not self.sobre) or piscando
+        fechado = (modo in ('ocioso', 'compactando') and not self.sobre and not seguindo) or piscando
         if self.andando:
             # andando: pernas alternando (duas sobem, duas descem), quicando, olhando para onde vai
             fase = int(t * 7) % 2
@@ -2737,6 +2910,7 @@ class Claudinho:
 
         if sono_fundo and not self.sobre:
             # dormindo de verdade: achatado no chão, respirando devagar, "Z" grande subindo
+            self._deitado = True
             alto = PH * 0.55 + math.sin(t * 1.2) * 0.6
             y = y0 + CH * PH - CH * alto
             self.clawd(x0, y, (0, 0), True, (-0.3, -0.3), pernas, False, alto)
@@ -2974,6 +3148,7 @@ class Claudinho:
         self.var_mascote.set(nome)
         self.falar({'galinha': 'có có! agora sou galinha', 'gato': 'miau! agora sou gato'}.get(nome, 'voltei a ser o Claudinho!'), 2.5)
         self.pulo = time.time()
+        self.refazer_cama()  # a galinha dorme em ninho
 
     def trocar_acessorio(self):
         self.cabeca, self.rosto, self.pescoco = self.var_cabeca.get(), self.var_rosto.get(), self.var_pescoco.get()
@@ -3339,6 +3514,13 @@ class Claudinho:
         if not self.ir_pra_cama(dormir=True):
             self.adormecer()
 
+    def cama_k(self):
+        return min(2.2, max(0.6, float(self.cfg.get('cama_k', 1.0))))
+
+    def cama_dim(self):
+        k = self.cama_k()
+        return CAMA_W * k, CAMA_H * k, CAMA_COLCHAO * k
+
     def alvo_cama(self):
         """(ox, oy) que deixa os pés dele em cima do colchão."""
         pos = self.cfg.get('cama')
@@ -3346,7 +3528,8 @@ class Claudinho:
             return None
         bx, by = LARG - CW * PW - 26, ALT - CH * PH - 12
         x, y = pos
-        return x + CAMA_W / 2 - (bx + CW * PW / 2), y + CAMA_COLCHAO - (by + CH * PH)
+        cw, _, col = self.cama_dim()
+        return x + cw / 2 - (bx + CW * PW / 2), y + col - (by + CH * PH)
 
     def ir_pra_cama(self, dormir):
         alvo = self.alvo_cama()
@@ -3394,11 +3577,15 @@ class Claudinho:
                 self.na_cama = False
                 self._dormiu_na_cama = False
                 self.falar('bom dia!', 2)
+                if not self.tela_toda:
+                    self.comecar_queda()  # desce da cama de volta pra barra, sem teleporte
             return
         # quase na hora de dormir: vai sozinho pra caminha
         passeio_comum = not self.andando or not any(self.andando.get(k) for k in ('cama', 'portal', 'arco', 'depois'))
         if (self.cfg.get('cama') and not self.fixo and passeio_comum and not self.queda and not self.segurando
-                and modo == 'ocioso' and SONO_FUNDO - 40 < ocioso < SONO_FUNDO and not self.sobre):
+                and modo == 'ocioso' and ocioso > SONO_FUNDO - 180 and not self.sobre and not self.aberto
+                and not self.escondido and time.time() > getattr(self, '_cama_tentou', 0)):
+            self._cama_tentou = time.time() + 20  # se algo atrapalhar o caminho, tenta de novo em 20 s
             self.ir_pra_cama(dormir=False)
 
     def colocar_cama(self):
@@ -3406,10 +3593,11 @@ class Claudinho:
             # aparece perto dele; depois é só arrastar
             bx = LARG - CW * PW - 26
             m = self.monitor_atual(self.mons_cache())
-            x = self.ox + bx - CAMA_W - 30
+            cw, ch, _ = self.cama_dim()
+            x = self.ox + bx - cw - 30
             if x < m[0] + 10:
                 x = self.ox + bx + CW * PW + 30
-            self.cfg['cama'] = [int(x), int(m[3] - CAMA_H)]
+            self.cfg['cama'] = [int(x), int(m[3] - ch)]
             salvar_cfg(self.cfg)
         self.mostrar_cama()
         self.falar('arrasta a caminha pra onde quiser!', 3)
@@ -3423,6 +3611,67 @@ class Claudinho:
         if self.na_cama:
             self.na_cama = False
             self.comecar_queda() if not self.tela_toda else None
+
+    def desenhar_cama(self):
+        """A caminha (e, para a galinha, um ninho de palha), no tamanho escolhido."""
+        cv = self.cv_cama
+        cv.delete('all')
+
+        def r(x, y, w, h, cor):
+            cv.create_rectangle(x, y, x + w, y + h, fill=cor, outline=cor)
+        if self.sprite['nome'] == 'Galinha':
+            palha = ((22, 4, 112, '#D9A441'), (26, 2, 116, '#C98F2B'), (30, 1, 118, '#C98F2B'), (34, 2, 116, '#B57A22'),
+                     (38, 6, 108, '#9A651B'), (42, 16, 88, '#7C5014'))
+            for y, x, w, cor in palha:
+                r(x, y, w, 4, cor)
+            for x, y in ((10, 27), (30, 31), (52, 28), (70, 33), (92, 29), (18, 36), (60, 39), (84, 36), (40, 41)):
+                r(x, y, 10, 2, '#E3B955')
+            for x, y in ((6, 19), (20, 18), (44, 19), (70, 18), (96, 19), (108, 20)):
+                r(x, y, 2, 5, '#E3B955')  # palhinhas para fora do ninho
+            cv.create_oval(10, 12, 21, 25, fill='#FBF7EF', outline='#E3D6BF')  # um ovinho
+            cv.create_oval(98, 12, 109, 25, fill='#F1E3C8', outline='#D9C7A5')
+        else:
+            madeira, escura = '#8B5A2B', '#5E3A1A'
+            r(2, 6, 10, CAMA_H - 8, madeira)            # cabeceira
+            r(4, 8, 6, 6, '#A9713A')
+            r(CAMA_W - 12, 22, 10, CAMA_H - 24, madeira)  # pé da cama
+            r(8, CAMA_COLCHAO, CAMA_W - 16, 8, '#F4F1EA')  # colchão
+            r(8, CAMA_COLCHAO + 8, CAMA_W - 16, 8, madeira)
+            r(8, CAMA_COLCHAO + 8, CAMA_W - 16, 2, escura)
+            r(14, CAMA_COLCHAO - 7, 22, 8, '#FFFFFF')      # travesseiro
+            r(14, CAMA_COLCHAO - 1, 22, 2, '#DADADA')
+            r(6, CAMA_H - 4, 5, 4, escura)
+            r(CAMA_W - 11, CAMA_H - 4, 5, 4, escura)
+        k = self.cama_k()
+        if k != 1:
+            cv.scale('all', 0, 0, k, k)
+
+    def tamanho_cama(self, fator):
+        """Aumenta ou diminui a partir do tamanho de agora (None volta ao normal). O chão e o centro ficam no lugar."""
+        antigo = self.cama_dim()
+        k = 1.0 if fator is None else min(2.2, max(0.6, self.cama_k() * fator))
+        self.cfg['cama_k'] = round(k, 3)
+        if not self.cfg.get('cama'):
+            salvar_cfg(self.cfg)
+            self.falar('primeiro coloca a caminha (Jeito dele > Caminha)', 3)
+            return
+        novo = self.cama_dim()
+        x, y = self.cfg['cama']
+        self.cfg['cama'] = [int(x + (antigo[0] - novo[0]) / 2), int(y + antigo[1] - novo[1])]
+        salvar_cfg(self.cfg)
+        self.refazer_cama()
+        if self.na_cama:  # ele estava em cima: ajusta os pés no colchão novo
+            self.ir_pra_cama(dormir=self._sono)
+
+    def refazer_cama(self):
+        """Redesenha a cama (tamanho novo, ou ninho de galinha / cama dos outros)."""
+        if not self.janela_cama:
+            return
+        cw, ch, _ = self.cama_dim()
+        self.cv_cama.config(width=cw, height=ch)
+        self.desenhar_cama()
+        x, y = self.cfg['cama']
+        self.janela_cama.geometry(f'{int(cw)}x{int(ch)}+{x}+{y}')
 
     def mostrar_cama(self):
         pos = self.cfg.get('cama')
@@ -3443,22 +3692,10 @@ class Claudinho:
                 j.attributes('-transparentcolor', CHAVE)
             except tk.TclError:
                 pass
-        cv = tk.Canvas(j, width=CAMA_W, height=CAMA_H, bg=fundo, highlightthickness=0, bd=0)
+        cw, ch, _ = self.cama_dim()
+        cv = self.cv_cama = tk.Canvas(j, width=cw, height=ch, bg=fundo, highlightthickness=0, bd=0)
         cv.pack()
-
-        def r(x, y, w, h, cor):
-            cv.create_rectangle(x, y, x + w, y + h, fill=cor, outline=cor)
-        madeira, escura = '#8B5A2B', '#5E3A1A'
-        r(2, 6, 10, CAMA_H - 8, madeira)            # cabeceira
-        r(4, 8, 6, 6, '#A9713A')
-        r(CAMA_W - 12, 22, 10, CAMA_H - 24, madeira)  # pé da cama
-        r(8, CAMA_COLCHAO, CAMA_W - 16, 8, '#F4F1EA')  # colchão
-        r(8, CAMA_COLCHAO + 8, CAMA_W - 16, 8, madeira)
-        r(8, CAMA_COLCHAO + 8, CAMA_W - 16, 2, escura)
-        r(14, CAMA_COLCHAO - 7, 22, 8, '#FFFFFF')      # travesseiro
-        r(14, CAMA_COLCHAO - 1, 22, 2, '#DADADA')
-        r(6, CAMA_H - 4, 5, 4, escura)
-        r(CAMA_W - 11, CAMA_H - 4, 5, 4, escura)
+        self.desenhar_cama()
         estado = {}
 
         def pega(ev):
@@ -3480,6 +3717,9 @@ class Claudinho:
         menu = tk.Menu(j, tearoff=0)
         estilo_menu(menu)
         menu.add_command(label='Dormir agora', command=self.ir_dormir)
+        menu.add_command(label='Aumentar', command=lambda: self.tamanho_cama(1.2))
+        menu.add_command(label='Diminuir', command=lambda: self.tamanho_cama(1 / 1.2))
+        menu.add_command(label='Tamanho normal', command=lambda: self.tamanho_cama(None))
         menu.add_command(label='Tirar a caminha', command=self.tirar_cama)
         cv.bind('<ButtonPress-1>', pega)
         cv.bind('<B1-Motion>', arrasta)
@@ -3640,7 +3880,7 @@ class Claudinho:
         self.trazer_frente(j)
 
     def canto_nova_janela(self):
-        n = sum(1 for a in ('janela_sql', 'janela_ps', 'janela_senhas', 'janela_jira', 'janela_lista_jira') if getattr(self, a, None))
+        n = sum(1 for a in ('janela_sql', 'janela_ps', 'janela_senhas', 'janela_jira', 'janela_lista_jira', 'janela_trabalhei') if getattr(self, a, None))
         return 140 + 36 * n, 90 + 36 * n
 
     def abrir_janela(self, attr, classe):
@@ -3843,6 +4083,126 @@ class Claudinho:
         self.preencher_lista_jira()
         self.atualizar_jira()
         self.apresentar(j)
+
+    # no que trabalhei ----------------------------------------------------------------
+    def abrir_trabalhei(self):
+        if self.janela_trabalhei:
+            try:
+                self.trazer_frente(self.janela_trabalhei)
+                return
+            except tk.TclError:
+                self.janela_trabalhei = None
+        from tkinter import ttk
+        j = self.janela_trabalhei = tk.Toplevel(self.raiz)
+        j.title('Claudinho · No que trabalhei')
+        j.geometry('900x380+%d+%d' % self.canto_nova_janela())
+        j.minsize(600, 240)
+        self.dia_trab = datetime.now().date()
+        topo = tk.Frame(j, padx=8, pady=6)
+        topo.pack(fill='x')
+        self.tit_trab = tk.Label(topo, text='', anchor='w')
+        self.tit_trab.pack(side='left')
+        tk.Button(topo, text='Copiar resumo', command=self.copiar_trabalhei).pack(side='right')
+        tk.Button(topo, text='Dia seguinte', command=lambda: self.dia_trabalhei(1)).pack(side='right', padx=6)
+        tk.Button(topo, text='Dia anterior', command=lambda: self.dia_trabalhei(-1)).pack(side='right')
+        cols = ('chat', 'projeto', 'ini', 'fim', 'ativo')
+        arv = self.arv_trab = ttk.Treeview(j, columns=cols, show='headings', selectmode='browse')
+        for c, t, w in (('chat', 'Conversa', 380), ('projeto', 'Projeto', 160), ('ini', 'Início', 70), ('fim', 'Fim', 70), ('ativo', 'Ativo', 80)):
+            arv.heading(c, text=t)
+            arv.column(c, width=w, anchor='w', stretch=(c == 'chat'))
+        barra = ttk.Scrollbar(j, orient='vertical', command=arv.yview)
+        arv.configure(yscrollcommand=barra.set)
+        barra.pack(side='right', fill='y')
+        arv.pack(fill='both', expand=True, padx=(8, 0), pady=(0, 8))
+        arv.tag_configure('zebra', background=J_ZEBRA)
+        j.bind('<Escape>', lambda e: self.fechar_trabalhei())
+        j.protocol('WM_DELETE_WINDOW', self.fechar_trabalhei)
+        self.carregar_trabalhei()
+        self.apresentar(j)
+
+    def fechar_trabalhei(self):
+        if self.janela_trabalhei:
+            self.janela_trabalhei.destroy()
+        self.janela_trabalhei = None
+
+    def dia_trabalhei(self, delta):
+        self.dia_trab += timedelta(days=delta)
+        self.carregar_trabalhei()
+
+    def carregar_trabalhei(self):
+        self.itens_trab = resumo_do_dia(self.dia_trab)
+        arv = self.arv_trab
+        arv.delete(*arv.get_children())
+        for i, r in enumerate(self.itens_trab):
+            m = int(r['ativo'] // 60)
+            arv.insert('', 'end', tags=(('zebra',) if i % 2 else ()),
+                       values=(r['chat'], r['projeto'], f"{r['ini']:%H:%M}", f"{r['fim']:%H:%M}", f'{m // 60}h{m % 60:02d}'))
+        total = int(sum(r['ativo'] for r in self.itens_trab) // 60)
+        self.tit_trab.config(text=f"{self.dia_trab.strftime('%d/%m/%Y')} · {len(self.itens_trab)} conversa(s) · {total // 60}h{total % 60:02d} ativo"
+                             if self.itens_trab else f"{self.dia_trab.strftime('%d/%m/%Y')} · nenhuma conversa do Claude Code")
+
+    def copiar_trabalhei(self):
+        self.raiz.clipboard_clear()
+        self.raiz.clipboard_append(texto_resumo(self.itens_trab, self.dia_trab))
+        self.falar('resumo copiado!', 2)
+
+    # atualização pelo GitHub ----------------------------------------------------------
+    def procurar_atualizacao(self):
+        repo = self.cfg.get('repo') or GITHUB_REPO
+        self.falar('procurando atualização…', 2)
+
+        def trabalho():
+            self.res_atual = (repo,) + buscar_atualizacao(repo)
+        self.res_atual = None
+        threading.Thread(target=trabalho, daemon=True).start()
+        self.raiz.after(300, self._esperar_atualizacao)
+
+    def _esperar_atualizacao(self):
+        if self.res_atual is None:
+            self.raiz.after(300, self._esperar_atualizacao)
+            return
+        repo, tag, erro = self.res_atual
+        if erro:
+            if 'não encontrado' in erro:
+                from tkinter import simpledialog
+                novo = simpledialog.askstring('Claudinho', 'Não achei esse repositório. Digite dono/nome (ex.: Felipe-GGomes/Claudinho):',
+                                              initialvalue=repo, parent=self.raiz)
+                if novo and '/' in novo:
+                    self.cfg['repo'] = novo.strip()
+                    salvar_cfg(self.cfg)
+                    self.procurar_atualizacao()
+                return
+            self.falar(erro, 4)
+            return
+        if not tag or _versao_tupla(tag) <= _versao_tupla(VERSAO):
+            self.falar(f'já estou na última versão ({VERSAO})!', 3.5)
+            return
+        from tkinter import messagebox
+        if messagebox.askyesno('Claudinho', f'Tem versão nova: {tag} (você está na {VERSAO}).\nBaixar e atualizar agora? Ele reinicia sozinho.', parent=self.raiz):
+            self.atualizar_agora(repo, tag)
+
+    def atualizar_agora(self, repo, tag):
+        cod, erro = baixar_versao(repo, tag)
+        if erro:
+            self.falar(erro, 4)
+            return
+        arq = os.path.abspath(__file__)
+        try:
+            with open(arq, 'rb') as f:
+                antigo = f.read()
+            with open(arq + '.bak', 'wb') as f:
+                f.write(antigo)  # a versão de antes fica guardada ao lado
+            with open(arq, 'w', encoding='utf-8', newline='') as f:
+                f.write(cod)
+        except OSError:
+            self.falar('não consegui gravar o arquivo novo', 4)
+            return
+        self.falar(f'atualizado para {tag}! reiniciando…', 2)
+        if not os.environ.get('CLAUDINHO_TESTE'):
+            import subprocess
+            subprocess.Popen([sys.executable, '-c', 'import time,subprocess,sys;time.sleep(2.5);subprocess.Popen([sys.executable,sys.argv[1]])', arq],
+                             creationflags=0x08000000 if sys.platform == 'win32' else 0)
+            self.raiz.after(600, self.sair)
 
     def fechar_lista_jira(self):
         if self.janela_lista_jira:
@@ -4238,11 +4598,39 @@ class Claudinho:
         else:
             self.tirar_cesta()
 
+    def cesta_k(self):
+        return min(2.2, max(0.5, float(self.cfg.get('cesta_k', 1.0))))
+
+    def cesta_esq(self):
+        return self.cfg.get('cesta_lado') == 'esquerda'
+
+    def girar_cesta(self):
+        self.cfg['cesta_lado'] = 'direita' if self.cesta_esq() else 'esquerda'
+        salvar_cfg(self.cfg)
+        if self.janela_cesta:
+            self.desenhar_cesta()
+        else:
+            self.falar('liga a cesta primeiro (Diversão)', 2.5)
+
+    def tamanho_cesta(self, fator):
+        """Aumenta ou diminui a partir do tamanho de agora (None volta ao normal); o pé do poste fica no lugar."""
+        k0 = self.cesta_k()
+        k = 1.0 if fator is None else min(2.2, max(0.5, k0 * fator))
+        self.cfg['cesta_k'] = round(k, 3)
+        if self.janela_cesta:
+            x, y = self.cfg.get('cesta_pos', [0, 0])
+            self.cfg['cesta_pos'] = [int(x + CESTA_W * (k0 - k) / 2), int(y + CESTA_H * (k0 - k))]
+            self.cv_cesta.config(width=CESTA_W * k, height=CESTA_H * k)
+            self.janela_cesta.geometry(f"{int(CESTA_W * k)}x{int(CESTA_H * k)}+{self.cfg['cesta_pos'][0]}+{self.cfg['cesta_pos'][1]}")
+            self.desenhar_cesta()
+        salvar_cfg(self.cfg)
+
     def pos_cesta(self):
         pos = self.cfg.get('cesta_pos')
         m = self.monitor_atual(self.monitores())
+        k = self.cesta_k()
         if not pos:
-            pos = [m[2] - CESTA_W - 6, m[3] - 300 - ARO_Y]
+            pos = [m[2] - CESTA_W * k - 6, m[3] - 300 - ARO_Y * k]
         return [int(pos[0]), int(pos[1])]
 
     def mostrar_cesta(self):
@@ -4262,7 +4650,7 @@ class Claudinho:
                 j.attributes('-transparentcolor', CHAVE)
             except tk.TclError:
                 pass
-        self.cv_cesta = tk.Canvas(j, width=CESTA_W, height=CESTA_H, bg=fundo, highlightthickness=0, bd=0)
+        self.cv_cesta = tk.Canvas(j, width=CESTA_W * self.cesta_k(), height=CESTA_H * self.cesta_k(), bg=fundo, highlightthickness=0, bd=0)
         self.cv_cesta.pack()
         estado = {}
 
@@ -4281,6 +4669,10 @@ class Claudinho:
                 salvar_cfg(self.cfg)
         menu = tk.Menu(j, tearoff=0)
         estilo_menu(menu)
+        menu.add_command(label='Girar a cesta', command=self.girar_cesta)
+        menu.add_command(label='Aumentar', command=lambda: self.tamanho_cesta(1.2))
+        menu.add_command(label='Diminuir', command=lambda: self.tamanho_cesta(1 / 1.2))
+        menu.add_command(label='Tamanho normal', command=lambda: self.tamanho_cesta(None))
         menu.add_command(label='Zerar o placar', command=self.zerar_placar)
         menu.add_command(label='Tirar a cesta', command=self.tirar_cesta_pelo_menu)
         cv = self.cv_cesta
@@ -4313,14 +4705,19 @@ class Claudinho:
     def desenhar_cesta(self, balanco=0):
         cv = self.cv_cesta
         cv.delete('all')
+        esp = self.cesta_esq()  # virada: tudo espelhado (poste na esquerda, aro apontando pra direita)
+        k = self.cesta_k()
+
+        def X(x, w=0):
+            return CESTA_W - x - w if esp else x
 
         def r(x, y, w, h, cor):
-            cv.create_rectangle(x, y, x + w, y + h, fill=cor, outline='')
+            cv.create_rectangle(X(x, w), y, X(x, w) + w, y + h, fill=cor, outline='')
         # placar
         r(2, 2, 90, 34, '#1F1F1F')
         r(2, 2, 90, 2, LARANJA)
-        cv.create_text(47, 14, text=f'CESTAS  {self.placar}', fill='#FFFFFF', font=(FONTE, 9, 'bold'))
-        cv.create_text(47, 27, text=f"recorde {self.cfg.get('cesta_recorde', 0)}", fill=APAGADO, font=(FONTE, 7))
+        cv.create_text(X(47), 14, text=f'CESTAS  {self.placar}', fill='#FFFFFF', font=(FONTE, max(6, round(9 * k)), 'bold'))
+        cv.create_text(X(47), 27, text=f"recorde {self.cfg.get('cesta_recorde', 0)}", fill=APAGADO, font=(FONTE, max(5, round(7 * k))))
         # poste, tabela e aro
         r(TABELA_X + 4, ARO_Y + 14, 4, CESTA_H - ARO_Y - 14, '#555555')
         r(TABELA_X, 38, 12, ARO_Y + 12 - 38, '#F2F2F2')
@@ -4333,18 +4730,20 @@ class Claudinho:
         base_y = ARO_Y + 40
         larg = ARO_X1 - ARO_X0
 
-        def ponta(i, k):  # nível i (0 = aro, 4 = fundo), fio k (0..4)
+        def ponta(i, k_):  # nível i (0 = aro, 4 = fundo), fio k_ (0..4)
             t = i / 4
             esq = ARO_X0 + larg * 0.12 * t + balanco * t
             dir_ = ARO_X1 - larg * 0.12 * t + balanco * t
-            return esq + (dir_ - esq) * k / 4, ARO_Y + 2 + (base_y - ARO_Y - 2) * t
+            return X(esq + (dir_ - esq) * k_ / 4), ARO_Y + 2 + (base_y - ARO_Y - 2) * t
         for i in range(1, 5):
             (xa, ya), (xb, yb) = ponta(i, 0), ponta(i, 4)
             cv.create_line(xa, ya, xb, yb, fill='#E8E8E8')
         for i in range(4):
-            for k in range(5):
-                (xa, ya), (xb, yb) = ponta(i, k), ponta(i + 1, k)
+            for k_ in range(5):
+                (xa, ya), (xb, yb) = ponta(i, k_), ponta(i + 1, k_)
                 cv.create_line(xa, ya, xb, yb, fill='#E8E8E8')
+        if k != 1:
+            cv.scale('all', 0, 0, k, k)
 
     def centro_boneco(self):
         bx, by = LARG - CW * PW - 26, ALT - CH * PH - 12
@@ -4356,15 +4755,25 @@ class Claudinho:
         if not self.janela_cesta or self.escondido:
             return
         jx, jy = self.cfg.get('cesta_pos', [0, 0])
-        ay = jy + ARO_Y
-        lado = jx + TABELA_X
-        if q['vx'] > 0 and x0 < lado <= x1 and jy + 38 <= y1 <= ay + 12:
-            self.ox -= (x1 - lado) + 2
-            q['vx'] = -q['vx'] * 0.5
-            return
+        k = self.cesta_k()
+        ay = jy + ARO_Y * k
+        if self.cesta_esq():  # virada: a tabela fica na esquerda, o aro à direita dela
+            lado = jx + (CESTA_W - TABELA_X) * k
+            a0, a1 = jx + (CESTA_W - ARO_X1) * k, jx + (CESTA_W - ARO_X0) * k
+            if q['vx'] < 0 and x1 <= lado < x0 and jy + 38 * k <= y1 <= ay + 12 * k:
+                self.ox += (lado - x1) + 2
+                q['vx'] = -q['vx'] * 0.5
+                return
+        else:
+            lado = jx + TABELA_X * k
+            a0, a1 = jx + ARO_X0 * k, jx + ARO_X1 * k
+            if q['vx'] > 0 and x0 < lado <= x1 and jy + 38 * k <= y1 <= ay + 12 * k:
+                self.ox -= (x1 - lado) + 2
+                q['vx'] = -q['vx'] * 0.5
+                return
         if y1 > y0 and y0 < ay <= y1 and time.time() > self.cesta_cool:
             xc = x0 + (ay - y0) / (y1 - y0) * (x1 - x0)
-            if jx + ARO_X0 <= xc <= jx + ARO_X1:
+            if a0 <= xc <= a1:
                 self.marcar_cesta()
 
     def marcar_cesta(self):

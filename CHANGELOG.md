@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 2.0
+- feat(atualizacao): botão "Procurar atualização (GitHub)" no menu: vê a última versão publicada, pergunta e atualiza sozinho (guarda um .bak e reinicia)
+- feat(trabalho): "No que trabalhei hoje" (Ferramentas): conversas do Claude Code do dia (00:00 a 23:59) com início, fim e tempo ativo, dia anterior/seguinte e copiar resumo
+- feat(olhos): com "Fixar aqui" ligado, os olhos acompanham o mouse pela tela toda
+- feat(cesta): girar a cesta para o outro lado, aumentar e diminuir a partir do tamanho atual
+- feat(cama): aumentar e diminuir a caminha a partir do tamanho atual; a galinha dorme num ninho de palha com ovinhos
+- fix(sono): cobertor/palha só aparece quando ele está mesmo deitado (não mais por cima dele em pé), vai para a caminha com mais antecedência, desce dela ao acordar
+- fix(mascotes): galinha com 2 pernas e asas que batem ao voar; gato com 4 patas (sem braços extras)
+
 ## 1.8
 - feat(aparencia): mascote Gatinho (gato laranja de listras, orelhas pontudas e rabo grosso que balança)
 - fix(aparencia): menu do botão direito agora segue o tema (antes ficava sempre claro)
