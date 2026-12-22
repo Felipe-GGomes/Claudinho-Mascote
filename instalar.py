@@ -4,7 +4,7 @@
 #
 # O que faz:
 #   1. confere se este Python tem tkinter (no Mac precisa do Tk 8.6: brew install python-tk)
-#   2. copia claudinho.pyw e hook.py para ~/.claude/claudinho/
+#   2. copia claudinho.pyw, a pasta claudinho_app/ e hook.py para ~/.claude/claudinho/
 #   3. registra os hooks no ~/.claude/settings.json do Claude Code (com cópia do settings antes).
 #      SessionStart abre o boneco; os outros eventos vão por http para ele (só no próprio PC).
 #      Quem não usa o Claude Code pode ignorar: o boneco funciona do mesmo jeito.
@@ -103,6 +103,8 @@ if sys.platform == 'darwin' and tk_versao < 8.6:
 os.makedirs(DESTINO, exist_ok=True)
 for f in ('claudinho.pyw', 'hook.py'):
     shutil.copyfile(os.path.join(ORIGEM, f), os.path.join(DESTINO, f))
+shutil.rmtree(os.path.join(DESTINO, 'claudinho_app'), ignore_errors=True)  # o código fica nesta pasta (um módulo por assunto)
+shutil.copytree(os.path.join(ORIGEM, 'claudinho_app'), os.path.join(DESTINO, 'claudinho_app'), ignore=shutil.ignore_patterns('__pycache__'))
 for velho in ('hook.js',):  # restos da versão antiga, que usava Node
     try:
         os.remove(os.path.join(DESTINO, velho))

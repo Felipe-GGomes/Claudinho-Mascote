@@ -41,6 +41,10 @@ Cesta de basquete, menu com tema escuro e a lista do Jira:
 ![Menu do botão direito](docs/menu.png)
 ![Lista do Jira](docs/jira.png)
 
+## Para quem quer mexer no código
+
+`claudinho.pyw` é só a porta de entrada; o programa fica em `claudinho_app/`, dividido por assunto (movimento, desenho, Jira, cama, cesta, atalhos e assim por diante). O mapa dos módulos está no [LEIAME.md](LEIAME.md). Testes sem janela: `python -m unittest discover -s tests`. A cada push, o GitHub Actions roda o pyflakes e os testes.
+
 ## Privacidade
 
 Tudo roda no seu PC. As únicas conexões com a internet são a busca do Jira (só se você configurar) e a checagem de atualização no GitHub (só quando você clica). Senhas e token ficam criptografados com o Windows (DPAPI).

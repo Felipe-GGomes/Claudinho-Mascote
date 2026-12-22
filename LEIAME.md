@@ -36,7 +36,7 @@ Além do Claude Code, ele percebe o **app desktop do Claude** (as conversas norm
 - No balão: se o app está aberto, quanto tempo ficou em foco hoje e quantas respostas (estimado).
 - 10 min sem mexer no app, a conversa sai da lista; depois de um tempo sem nada, ele dorme.
 - É uma estimativa: tokens e modelo das conversas do app não ficam no seu PC, então não aparecem.
-- Calibrar: o balão mostra "CPU do app agora". Se ele puxar o notebook à toa, aumente `CPU_COMECOU` no começo do `claudinho.pyw`; se não perceber as respostas, diminua. `MODO_DESKTOP = False` desliga.
+- Calibrar: o balão mostra "CPU do app agora". Se ele puxar o notebook à toa, aumente `CPU_COMECOU` no `claudinho_app/constantes.py`; se não perceber as respostas, diminua. `MODO_DESKTOP = False` desliga.
 
 ## Acessórios
 
@@ -49,13 +49,13 @@ Botão direito → **Acessórios**, com três partes que dá para combinar:
 
 ## Conversar com ele
 
-**Clique nele** (um clique só) e abre uma caixinha em cima dele. Escreva, ou aperte o 🎤 pra ligar o ditado por voz do Windows (Win + H), e dê Enter. Ele traz o app do Claude pra frente e cola sua pergunta lá; aí é só apertar Enter no app. Se o app não estiver aberto, ele abre e deixa a pergunta copiada (Ctrl+V). Quer que ele já envie sozinho? Mude `ENVIAR_SOZINHO = True` no começo do `claudinho.pyw`.
+**Clique nele** (um clique só) e abre uma caixinha em cima dele. Escreva, ou aperte o 🎤 pra ligar o ditado por voz do Windows (Win + H), e dê Enter. Ele traz o app do Claude pra frente e cola sua pergunta lá; aí é só apertar Enter no app. Se o app não estiver aberto, ele abre e deixa a pergunta copiada (Ctrl+V). Quer que ele já envie sozinho? Mude `ENVIAR_SOZINHO = True` no `claudinho_app/constantes.py`.
 
 A lista completa de informações agora fica no botão direito → **Abrir / fechar a lista**.
 
 ## Troca de monitor
 
-Quando as barras de tarefas dos monitores estão em alturas diferentes, ele alterna: uma vez dá um pulão de uma barra pra outra, na outra abre um portal, entra nele e sai de outro portal na outra tela. Pra fixar um só, mude `TROCA_MONITOR` no começo do `claudinho.pyw` para `'pulo'` ou `'portal'`.
+Quando as barras de tarefas dos monitores estão em alturas diferentes, ele alterna: uma vez dá um pulão de uma barra pra outra, na outra abre um portal, entra nele e sai de outro portal na outra tela. Pra fixar um só, mude `TROCA_MONITOR` no `claudinho_app/constantes.py` para `'pulo'` ou `'portal'`.
 
 ## Dormir, caminha e fixar
 
@@ -189,3 +189,22 @@ sozinho em toda sessão nova do Claude Code (se você usar o Claude Code).
 - **No que trabalhei hoje**: botão direito → Ferramentas (ou atalho em *Atalhos das funcionalidades*). Mostra as conversas do Claude Code do dia com início, fim e tempo ativo.
 - **Fixar aqui** faz os olhos seguirem o mouse.
 - **Cesta**: Diversão → Girar / Aumentar / Diminuir. **Caminha**: Jeito dele → Caminha → Aumentar / Diminuir. A galinha dorme em um ninho.
+
+## Organização do código (2.1)
+
+`claudinho.pyw` só liga o programa. O código fica em `claudinho_app/`, um módulo por assunto:
+
+| Módulo | O que tem |
+|---|---|
+| `constantes`, `tema`, `config` | números ajustáveis, cores dos temas claro e escuro, leitura e gravação do `claudinho.cfg.json` |
+| `sprites` | os desenhos do Claudinho, da Galinha e do Gatinho |
+| `eventos`, `consumo`, `desktop` | recebe os hooks do Claude Code, soma tokens e acompanha o app desktop |
+| `nucleo` | a classe `Claudinho`, montada a partir dos módulos abaixo |
+| `movimento`, `ciclo`, `desenho`, `info`, `aparencia` | andar e cair, o laço principal, o desenho, os balões, acessórios e mascotes |
+| `cama`, `cesta`, `timer`, `conversa` | caminha e ninho, basquete, pomodoro, caixa de conversa |
+| `janelas`, `ferramentas`, `guardadores`, `sistema` | janelas de ferramenta, SQL, PowerShell e senhas (DPAPI) |
+| `jira`, `jira_ui`, `trabalho`, `trabalho_ui`, `atualizacao` | Jira, "No que trabalhei", atualização pelo GitHub |
+| `atalhos`, `atalhos_ui` | atalhos globais e arquivos `.hk` |
+
+Testes (sem abrir janela): `python -m unittest discover -s tests`.
+A atualização pelo GitHub agora baixa o repositório inteiro da versão nova e guarda a anterior em `claudinho_anterior/`.

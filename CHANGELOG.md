@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 2.1
+- refactor: o arquivo único de 5 mil linhas virou o pacote `claudinho_app/` (31 módulos por assunto); `claudinho.pyw` é só a entrada
+- refactor: a classe principal foi dividida em mixins (movimento, desenho, cama, cesta, Jira, atalhos e outros), com imports explícitos
+- refactor: o tema claro/escuro agora é repassado a todos os módulos ao trocar
+- feat(atualizacao): atualiza o pacote inteiro (zip da tag), valida cada arquivo antes de gravar e guarda a versão anterior em `claudinho_anterior/`
+- perf: a transparência da janela só é mexida quando muda (menos chamadas por quadro)
+- test: testes automáticos sem janela (`tests/`) e GitHub Actions com pyflakes + unittest
+- chore: instalador copia a pasta `claudinho_app/`; `.gitignore` ignora `claudinho_anterior/` e `*.bak`
+
 ## 2.0
 - feat(atualizacao): botão "Procurar atualização (GitHub)" no menu: vê a última versão publicada, pergunta e atualiza sozinho (guarda um .bak e reinicia)
 - feat(trabalho): "No que trabalhei hoje" (Ferramentas): conversas do Claude Code do dia (00:00 a 23:59) com início, fim e tempo ativo, dia anterior/seguinte e copiar resumo

@@ -11,3 +11,6 @@ sons/
 *.hk
 __pycache__/
 .git-commit-msg.txt
+
+claudinho_anterior/
+*.bak
